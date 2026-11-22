@@ -1,0 +1,160 @@
+import { normalizePath, TFile, type App } from 'obsidian';
+import { isImageFile } from '../images';
+
+/** An Atlas token as the stage needs it: its picture, its name and the names of its tags. */
+export interface AtlasImage {
+  /** The token's id in Atlas's library. */
+  readonly id: string;
+  readonly path: string;
+  readonly name: string;
+  readonly tags: readonly string[];
+}
+
+const COLLECTIONS_PREFIX = 'atlas-vtt/collections/';
+/** Atlas keeps a hidden copy of its whole library index here (`getDataFilePath` in Atlas). */
+const HIDDEN_INDEX = 'atlas-vtt/.atlas-data/assets-metadata.json';
+/** Versions before the hidden index kept it here. */
+const LEGACY_INDEX = 'atlas-vtt/assets-metadata.json';
+/** A token record file: `atlas-vtt/collections/<collection>/tokens/<...>.json`. */
+const TOKEN_RECORD = /^atlas-vtt\/collections\/([^/]+)\/tokens\/.+\.json$/;
+
+interface RecordFields {
+  readonly id?: unknown;
+  readonly type?: unknown;
+  readonly name?: unknown;
+  readonly imagePath?: unknown;
+  readonly tags?: unknown;
+  readonly collection?: unknown;
+}
+
+/** Tag ids to names, by collection: assets made by older versions keep tag ids instead of names. */
+type TagNames = Map<string, Map<string, string>>;
+
+function recordOf(json: unknown): RecordFields | null {
+  if (typeof json !== 'object' || json === null) return null;
+  // Record files keep the record under `atlasRecord`, beside a payload older versions read.
+  const record = (json as { atlasRecord?: unknown }).atlasRecord;
+  return (typeof record === 'object' && record !== null ? record : json) as RecordFields;
+}
+
+/** The tag ids and names a collection defines (`collection.json`'s `tags`, keyed `tokens:<id>`). */
+function tagMapOf(json: unknown): Map<string, string> {
+  const names = new Map<string, string>();
+  const tags = typeof json === 'object' && json !== null ? (json as { tags?: unknown }).tags : null;
+  if (typeof tags !== 'object' || tags === null) return names;
+  for (const tag of Object.values(tags as Record<string, unknown>)) {
+    const t = tag as { id?: unknown; name?: unknown } | null;
+    if (typeof t?.id === 'string' && typeof t.name === 'string') names.set(t.id, t.name);
+  }
+  return names;
+}
+
+/** `#Protagonista`, ` protagonista ` and `Protagonista` are one tag. */
+export const sameTag = (a: string, b: string): boolean => a.trim().replace(/^#/, '').toLowerCase() === b.trim().replace(/^#/, '').toLowerCase();
+
+/**
+ * Reads Atlas's library from its files, since Atlas has no API for other plugins: a token's own record
+ * file first, Atlas's index for what has none. Answers are kept until Atlas says its library changed.
+ */
+export class AtlasAssetResolver {
+  private readonly cache = new Map<string, AtlasImage>();
+  /** Whether the whole library was read since the last `forget`. */
+  private scanned = false;
+
+  constructor(private readonly app: App) {}
+
+  /** The last answer for `assetId`, without reading anything. */
+  cached(assetId: string): AtlasImage | undefined {
+    return this.cache.get(assetId);
+  }
+
+  /** Atlas changed its library: answers read before may be stale. */
+  forget(): void {
+    this.cache.clear();
+    this.scanned = false;
+  }
+
+  /** The picture of the Atlas token with `assetId` (its card's `data-asset-id`), or null. */
+  async resolve(assetId: string): Promise<AtlasImage | null> {
+    // Atlas names a token's record after its id: one read in the usual case.
+    for (const file of this.recordFiles().filter((f) => f.basename === assetId)) {
+      const record = recordOf(await this.readJson(file.path));
+      const image = record?.id === assetId ? this.imageOf(record, assetId, await this.tagNamesOf(this.collectionOf(file.path))) : null;
+      if (image) {
+        this.cache.set(assetId, image);
+        return image;
+      }
+    }
+    if (!this.scanned) await this.scan();
+    return this.cache.get(assetId) ?? null;
+  }
+
+  /** Every token whose tags include `tag`, by name, read afresh. */
+  async tagged(tag: string): Promise<AtlasImage[]> {
+    await this.scan();
+    const found = new Map<string, AtlasImage>();
+    for (const image of this.cache.values()) if (image.tags.some((t) => sameTag(t, tag))) found.set(image.path, image);
+    return [...found.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  private recordFiles(): TFile[] {
+    return this.app.vault.getFiles().filter((file) => file.path.startsWith(COLLECTIONS_PREFIX) && TOKEN_RECORD.test(file.path));
+  }
+
+  private collectionOf(path: string): string | null {
+    return TOKEN_RECORD.exec(path)?.[1] ?? null;
+  }
+
+  private async scan(): Promise<void> {
+    this.cache.clear();
+    const tagNames: TagNames = new Map();
+    for (const file of this.recordFiles()) {
+      const record = recordOf(await this.readJson(file.path));
+      if (typeof record?.id !== 'string') continue;
+      const collection = this.collectionOf(file.path);
+      const image = this.imageOf(record, record.id, await this.tagNamesOf(collection, tagNames));
+      if (image) this.cache.set(record.id, image);
+    }
+    // Tokens only Atlas's index knows (libraries of older versions).
+    for (const path of [HIDDEN_INDEX, LEGACY_INDEX]) {
+      const index = (await this.app.vault.adapter.exists(path)) ? await this.readJson(path) : null;
+      const assets = typeof index === 'object' && index !== null ? (index as { assets?: unknown }).assets : null;
+      if (typeof assets !== 'object' || assets === null) continue;
+      const collections = (index as { collections?: Record<string, unknown> }).collections ?? {};
+      for (const [id, value] of Object.entries(assets as Record<string, unknown>)) {
+        const record = recordOf(value);
+        if (this.cache.has(id) || !record || (record.type !== undefined && record.type !== 'token')) continue;
+        const collection = typeof record.collection === 'string' ? record.collection : null;
+        const image = this.imageOf(record, id, collection ? tagMapOf(collections[collection]) : new Map());
+        if (image) this.cache.set(id, image);
+      }
+    }
+    this.scanned = true;
+  }
+
+  private async tagNamesOf(collection: string | null, memo: TagNames = new Map()): Promise<Map<string, string>> {
+    if (!collection) return new Map();
+    let names = memo.get(collection);
+    if (!names) {
+      names = tagMapOf(await this.readJson(`${COLLECTIONS_PREFIX}${collection}/collection.json`));
+      memo.set(collection, names);
+    }
+    return names;
+  }
+
+  private imageOf(record: RecordFields, id: string, tagNames: Map<string, string>): AtlasImage | null {
+    if (typeof record.imagePath !== 'string') return null;
+    const file = this.app.vault.getAbstractFileByPath(normalizePath(record.imagePath));
+    if (!(file instanceof TFile) || !isImageFile(file)) return null;
+    const tags = Array.isArray(record.tags) ? (record.tags as unknown[]).filter((t): t is string => typeof t === 'string').map((t) => tagNames.get(t) ?? t) : [];
+    return { id, path: file.path, name: typeof record.name === 'string' && record.name !== '' ? record.name : file.basename, tags };
+  }
+
+  private async readJson(path: string): Promise<unknown> {
+    try {
+      return JSON.parse(await this.app.vault.adapter.read(path)) as unknown;
+    } catch {
+      return null;
+    }
+  }
+}

@@ -1,0 +1,19 @@
+<!doctype html><html><head><link rel="stylesheet" href="../../styles.css"><style>
+:root{--interactive-accent:#e8b923;--interactive-accent-hover:#f0c53a;--text-on-accent:#111;--text-normal:#dcddde;--text-muted:#a3a3a3;--text-faint:#6f6f6f;--text-accent:#e8b923;--background-primary:#1e1e1e;--background-secondary:#262626;--background-modifier-border:#3a3a3a;--background-modifier-hover:#2f2f2f;--color-yellow:#e0c050;--color-green:#4caf50;--font-ui-small:13px;--font-ui-smaller:12px;--font-ui-medium:15px;--font-semibold:600;--shadow-l:0 10px 30px #0008;--shadow-s:0 2px 8px #0006}
+body{margin:0;height:100vh;background:#000;color:var(--text-normal);font:14px system-ui,sans-serif;overflow:hidden}
+.workspace-leaf-content{position:relative;width:100%;height:100%;background:url(assets/map.png) center/cover}
+.atlas-main-toolbar{position:absolute;bottom:16px;left:50%;translate:-50% 0;display:flex;gap:8px;align-items:center;padding:8px;background:#1b1b1bee;border-radius:20px}
+.atlas-tool-button{display:flex}
+.btn--toolbar{width:40px;height:40px;border:none;border-radius:12px;background:#2a2a2a;color:#ddd;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.btn--toolbar.is-active{background:#e8b923;color:#111}
+.atlas-toolbar-end{display:flex;align-items:center}
+button{background:#363636;color:#ddd;border:1px solid #444;border-radius:6px;padding:4px 10px;font:inherit;cursor:pointer}
+button.clickable-icon{background:transparent;border:none;padding:4px;color:var(--text-muted)}
+button.mod-cta{background:var(--interactive-accent);color:#111;border-color:transparent}
+button.mod-warning{background:#a33;color:#fff;border-color:transparent}
+h4{font-size:14px}
+</style></head><body>
+<div class="workspace-leaf-content" data-type="atlas-vtt" id="leaf"><div class="view-content"></div>
+<div class="atlas-vtt-toolbar atlas-main-toolbar"><div class="atlas-tool-button"><button class="btn--toolbar">✋</button></div><div class="atlas-tool-button"><button class="btn--toolbar">✎</button></div><div class="atlas-tool-button"><button class="btn--toolbar">📏</button></div>
+<div class="atlas-toolbar-end"><div class="atlas-tool-button"><button class="btn--toolbar">3D</button></div></div></div></div>
+<script src="out/atlas.js"></script></body></html>

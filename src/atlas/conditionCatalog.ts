@@ -1,0 +1,107 @@
+import type { App } from 'obsidian';
+import type { ConditionDefinition } from '../stage/conditions';
+
+const COLLECTIONS = 'atlas-vtt/collections/';
+const CAMPAIGNS = 'atlas-vtt/campaigns/';
+/** The campaign this device's online table plays (`CampaignPlay` in Atlas), in the vault's local storage. */
+const TABLE_CAMPAIGN_KEY = 'atlas-vtt:table-campaign';
+/** How deep a settings file is searched for its list of conditions. */
+const MAX_DEPTH = 4;
+
+interface Source {
+  readonly path: string;
+  /** A campaign's id inside its file; null for a collection, which its folder names. */
+  readonly campaignId: string | null;
+  readonly conditions: readonly ConditionDefinition[];
+}
+
+function isDefinition(value: unknown): value is ConditionDefinition {
+  if (typeof value !== 'object' || value === null) return false;
+  const v = value as Record<string, unknown>;
+  return typeof v.id === 'string' && typeof v.name === 'string' && typeof v.color === 'string';
+}
+
+/** The first list of conditions in a settings file, wherever its version keeps it. */
+function findConditions(value: unknown, depth = 0): ConditionDefinition[] | null {
+  if (typeof value !== 'object' || value === null || depth > MAX_DEPTH) return null;
+  const record = value as Record<string, unknown>;
+  const list = record.conditions;
+  if (Array.isArray(list) && list.every(isDefinition)) return list;
+  for (const child of Object.values(record)) {
+    if (typeof child !== 'object' || child === null || Array.isArray(child)) continue;
+    const found = findConditions(child, depth + 1);
+    if (found) return found;
+  }
+  return null;
+}
+
+/**
+ * The conditions Atlas's collections and campaigns define, read from their files (`collection.json`,
+ * `campaign.json`): Atlas has no API for them. A map plays by the campaign its table plays, else by the
+ * collection its scene lies in, as Atlas's `rulesForMap` decides.
+ */
+export class ConditionCatalog {
+  private sources: Source[] | null = null;
+  private reading: Promise<void> | null = null;
+  private readonly listeners = new Set<() => void>();
+
+  constructor(private readonly app: App) {}
+
+  /** Calls `listener` when the definitions were read anew. */
+  onChange(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  /** Atlas's settings changed: read them again. */
+  invalidate(): void {
+    this.sources = null;
+    void this.load();
+  }
+
+  /** Every definition by id, whichever collection or campaign defines it; empty until read. */
+  byId(): Map<string, ConditionDefinition> {
+    if (!this.sources) void this.load();
+    const map = new Map<string, ConditionDefinition>();
+    for (const source of this.sources ?? []) for (const condition of source.conditions) if (!map.has(condition.id)) map.set(condition.id, condition);
+    return map;
+  }
+
+  /** The conditions tokens on the map at `mapPath` may carry, in their collection's order. */
+  forMap(mapPath: string | null | undefined): readonly ConditionDefinition[] {
+    if (!this.sources) void this.load();
+    const sources = this.sources ?? [];
+    const played = this.app.loadLocalStorage(TABLE_CAMPAIGN_KEY) as unknown;
+    const campaign = typeof played === 'string' ? sources.find((s) => s.campaignId === played) : undefined;
+    if (campaign) return campaign.conditions;
+    const folder = mapPath?.startsWith(COLLECTIONS) ? mapPath.slice(COLLECTIONS.length).split('/')[0] : undefined;
+    return sources.find((s) => s.campaignId === null && folder !== undefined && s.path === `${COLLECTIONS}${folder}/collection.json`)?.conditions ?? [];
+  }
+
+  private load(): Promise<void> {
+    this.reading ??= this.read().finally(() => {
+      this.reading = null;
+    });
+    return this.reading;
+  }
+
+  private async read(): Promise<void> {
+    const files = this.app.vault
+      .getFiles()
+      .filter((f) => (f.path.startsWith(COLLECTIONS) && f.name === 'collection.json') || (f.path.startsWith(CAMPAIGNS) && f.name === 'campaign.json'));
+    const sources: Source[] = [];
+    for (const file of files) {
+      try {
+        const json = JSON.parse(await this.app.vault.cachedRead(file)) as unknown;
+        const conditions = findConditions(json);
+        if (!conditions) continue;
+        const id = file.name === 'campaign.json' ? (json as { id?: unknown }).id : null;
+        sources.push({ path: file.path, campaignId: typeof id === 'string' ? id : null, conditions });
+      } catch {
+        // A file being written, or another version's: skipped until it reads.
+      }
+    }
+    this.sources = sources;
+    for (const listener of this.listeners) listener();
+  }
+}
