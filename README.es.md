@@ -7,7 +7,7 @@ Extensión comunitaria para [Atlas VTT](https://community.obsidian.md/plugins/at
 ## Instalación
 
 1. Ajustes → Plugins de la comunidad → Explorar: instala y activa **Atlas VTT**, y después **Portrait Stage for Atlas VTT**.
-2. A mano: descarga `main.js`, `manifest.json` y `styles.css` de la [última versión](https://github.com/WilAstrea/atlas-portrait-stage/releases/latest) en `<tu vault>/.obsidian/plugins/atlas-portrait-stage/`, recarga Obsidian y activa el plugin.
+2. A mano: descarga `main.js`, `manifest.json` y `styles.css` de la [última versión](https://github.com/WilAstrea/portrait-stage-for-atlas-vtt/releases/latest) en `<tu vault>/.obsidian/plugins/atlas-portrait-stage/`, recarga Obsidian y activa el plugin.
 
 Requiere Obsidian 1.13 o posterior, en escritorio, y Atlas VTT activado. No hace peticiones de red: todo ocurre dentro de Obsidian.
 

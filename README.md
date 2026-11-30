@@ -9,7 +9,7 @@ Portrait Stage for Atlas VTT is a community extension. It is not made, endorsed 
 ## Install
 
 1. Settings → Community plugins → Browse: install and enable **Atlas VTT**, then **Portrait Stage for Atlas VTT**.
-2. By hand: download `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/WilAstrea/atlas-portrait-stage/releases/latest) into `<vault>/.obsidian/plugins/atlas-portrait-stage/`, reload Obsidian and enable the plugin.
+2. By hand: download `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/WilAstrea/portrait-stage-for-atlas-vtt/releases/latest) into `<vault>/.obsidian/plugins/atlas-portrait-stage/`, reload Obsidian and enable the plugin.
 
 Requires Obsidian 1.13 or later, on desktop, with Atlas VTT enabled. The plugin makes no network requests. Everything happens inside Obsidian.
 
