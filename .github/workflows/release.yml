@@ -1,11 +1,16 @@
 name: Release
 
-# Pushing a tag such as 0.6.2 (the exact manifest version, no "v") builds the plugin
-# and publishes a GitHub release with the three files Obsidian installs.
+# Publish a release on GitHub (Releases → Draft a new release) with a new tag named exactly
+# as the manifest version, no "v" (for example 0.6.2). This workflow then checks, builds and
+# attaches the three files Obsidian installs: main.js, manifest.json and styles.css.
 on:
-  push:
-    tags:
-      - "*.*.*"
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to rebuild and attach files to
+        required: true
 
 permissions:
   contents: write
@@ -13,8 +18,12 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -23,13 +32,13 @@ jobs:
       - name: Check the tag matches manifest.json
         run: |
           version=$(node -p "require('./manifest.json').version")
-          if [ "$version" != "${GITHUB_REF_NAME}" ]; then
-            echo "Tag ${GITHUB_REF_NAME} does not match manifest version $version"; exit 1
+          if [ "$version" != "$TAG" ]; then
+            echo "Tag $TAG does not match manifest version $version"; exit 1
           fi
       - run: npm run lint
       - run: npm test
       - run: npm run build
-      - name: Publish the release
+      - name: Attach the plugin files
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release create "${GITHUB_REF_NAME}" main.js manifest.json styles.css --title "${GITHUB_REF_NAME}" --generate-notes
+        run: gh release upload "$TAG" main.js manifest.json styles.css --clobber

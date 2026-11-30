@@ -79,7 +79,7 @@ npm test        # vitest
 npm run lint    # reglas de revisión de Obsidian (eslint-plugin-obsidianmd)
 ```
 
-Para publicar una versión: sube `version` en `manifest.json` y `package.json`, añade la versión a `versions.json`, haz commit y empuja una etiqueta con el número exacto (`git tag 0.6.2 && git push --tags`). La acción de GitHub compila y crea la versión con `main.js`, `manifest.json` y `styles.css`.
+Para publicar una versión: sube `version` en `manifest.json` y `package.json`, añade la versión a `versions.json`, haz commit y súbelo a `main`. En GitHub, Releases → *Draft a new release*: crea una etiqueta con el número exacto (`0.6.2`, sin «v») sobre `main` y publícala. La acción de GitHub comprueba, compila y adjunta a la versión `main.js`, `manifest.json` y `styles.css`.
 
 `tests/visual/` contiene páginas de prueba que imitan la ventana de jugadores y el gestor de recursos de Atlas para comprobar el renderizado en Chrome sin necesidad de Obsidian.
 

@@ -137,9 +137,10 @@ To release a new version:
 
 1. Raise `version` in `manifest.json` and `package.json`.
 2. Add the version to `versions.json`.
-3. Commit, then push a tag with the exact number (`git tag 0.6.2 && git push origin 0.6.2`).
+3. Commit and push to `main`.
+4. On GitHub, open Releases → *Draft a new release*, create a tag with the exact number (`0.6.2`, no "v") on `main`, and publish it.
 
-The GitHub workflow builds the plugin and publishes the release with `main.js`, `manifest.json` and `styles.css`.
+The GitHub workflow then checks, builds and attaches `main.js`, `manifest.json` and `styles.css` to the release.
 
 ## License and credits
 
