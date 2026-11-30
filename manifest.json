@@ -1,9 +1,10 @@
 {
   "id": "atlas-portrait-stage",
   "name": "Portrait Stage for Atlas VTT",
-  "version": "0.5.0",
-  "minAppVersion": "1.8.7",
-  "description": "Show up to six character portraits over the Atlas VTT player view, visual novel style, with spotlight and transitions.",
-  "author": "Marco",
-  "isDesktopOnly": true
+  "version": "0.6.1",
+  "minAppVersion": "1.13.0",
+  "description": "Visual novel portraits over the Atlas VTT player view: spotlight, saved scenes, the game system's conditions with effects, and a turn portrait with health in combat.",
+  "author": "WilAstrea",
+  "isDesktopOnly": true,
+  "authorUrl": "https://github.com/WilAstrea"
 }

@@ -19,6 +19,10 @@ const host = {
   onPlayerWindowChange: () => () => undefined, addImage: () => undefined, bringProtagonists: async () => undefined,
   saveScene: () => undefined, loadScene: () => undefined, updateScene: () => undefined,
   toggleAssetManager: () => true, chooseOriginal: () => undefined,
+  combatants: () => (window as any).fight ?? [], changeHp: (id: string, d: number) => { (window as any).hpCalls = [...((window as any).hpCalls ?? []), [id, d]]; return true; },
+  onCombatChange: (l: () => void) => { (window as any).redraw = l; return () => undefined; },
+  mapConditions: () => [{ id: 'poisoned', name: 'Poisoned', color: '#4caf50' }, { id: 'charmed', name: 'Charmed', color: '#e91e63' }],
+  setCondition: () => undefined, linkNote: () => undefined, unlinkNote: () => undefined, openNote: () => undefined,
 };
 const toolbar = new AtlasToolbar(app as never, host as never);
 toolbar.sync();

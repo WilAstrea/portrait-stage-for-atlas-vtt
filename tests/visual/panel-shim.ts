@@ -7,6 +7,7 @@ P.empty = function () { this.innerHTML = ''; };
 P.setText = function (t: string) { this.textContent = t; };
 P.addClass = function (c: string) { this.classList.add(c); };
 P.removeClass = function (c: string) { this.classList.remove(c); };
+P.setAttr = function (k: string, v: string) { this.setAttribute(k, v); };
 P.toggleClass = function (c: string, on: boolean) { this.classList.toggle(c, on); };
 const pascal = (n: string) => n.split('-').map((w) => w[0]!.toUpperCase() + w.slice(1)).join('');
 export function setIcon(el: HTMLElement, name: string): void { el.innerHTML = ''; const def = (icons as any)[pascal(name)]; if (def) { const svg = createElement(def); svg.setAttribute('width', '16'); svg.setAttribute('height', '16'); el.appendChild(svg); } else el.textContent = '?' + name; }
@@ -18,4 +19,4 @@ export class Modal { constructor(public app: any) {} open() {} close() {} }
 export class FuzzySuggestModal extends Modal { setPlaceholder() {} }
 export class SuggestModal extends Modal {}
 export class Setting {}
-export class Menu { items: any[] = []; addItem(cb: any) { const it: any = { setTitle: () => it, setIcon: () => it, setChecked: () => it, onClick: (f: any) => { it.f = f; return it; } }; cb(it); this.items.push(it); return this; } addSeparator() { return this; } showAtMouseEvent() { (window as any).lastMenu = this; } }
+export class Menu { items: any[] = []; addItem(cb: any) { const it: any = { setTitle: () => it, setIcon: () => it, setChecked: () => it, setDisabled: () => it, setSection: () => it, onClick: (f: any) => { it.f = f; return it; } }; cb(it); this.items.push(it); return this; } addSeparator() { return this; } showAtMouseEvent() { (window as any).lastMenu = this; } }

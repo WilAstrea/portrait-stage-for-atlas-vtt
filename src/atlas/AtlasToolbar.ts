@@ -117,7 +117,7 @@ export class AtlasToolbar {
     const tool = content.appendChild(doc.createElement('div'));
     tool.className = 'atlas-tool-button';
     const holder = tool.appendChild(doc.createElement('span'));
-    holder.style.display = 'inline-flex';
+    holder.addClass('aps-toolbar-holder');
     const button = holder.appendChild(doc.createElement('button'));
     button.type = 'button';
     button.className = 'btn btn--toolbar btn--icon';

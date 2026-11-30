@@ -1,4 +1,7 @@
 node_modules/
 main.js
 data.json
+dist/
+out/
 tests/visual/out/
+*.zip

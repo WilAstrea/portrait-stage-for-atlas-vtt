@@ -1,0 +1,260 @@
+import type { App, WorkspaceLeaf } from 'obsidian';
+import { liveConditions } from '../stage/conditions';
+import type { NewPortrait } from '../stage/stageState';
+import type { StageStore } from '../stage/StageStore';
+import type { LiveState, Portrait, Showcase, ShowcaseFigure } from '../stage/types';
+import { combatants, fightOn, HP_KEY, onPlayersSide, tokenName, turnHolders, turnKey, vitalsOf, type AtlasMapStore, type AtlasToken, type Combatant } from './atlasMap';
+import { sameTag } from './atlasAssets';
+import { ATLAS_VIEW_TYPE } from './atlasView';
+import type { ConditionCatalog } from './conditionCatalog';
+import { nameKey } from './originals';
+
+/** What Atlas's plugin tells other plugins: the scene players are shown. */
+interface AtlasPlugin {
+  readonly presentedScene?: { get(): { filePath: string } | null; onChange(listener: () => void): () => void };
+}
+
+export interface MapLinkOptions {
+  /** Whether the turn moves the spotlight. */
+  turnSpotlight(): boolean;
+  /** Whether a turn holder not on stage is brought in. */
+  bringsIn(): boolean;
+  /** Whose turn shows a turn portrait. */
+  showcaseWho(): 'all' | 'players';
+  protagonistTag(): string;
+  /** The portrait a map token shows, for one brought in. */
+  portraitOf(token: AtlasToken): NewPortrait;
+  /** The full-size art of a token for the turn portrait (its note's, or an original), null when it has none. */
+  artOf(token: AtlasToken): string | null;
+  /** Whether `portraitPath` is what the stage shows for a token picture (its original, found or chosen). */
+  showsPicture(portraitPath: string, tokenPicture: string, name: string): boolean;
+}
+
+/**
+ * Ties the stage to the map players are shown, read live from the map view's own store (Atlas has no API
+ * for it): each portrait finds its token (by the character's note first), and carries its health and
+ * conditions; the turn of the fight moves the spotlight and fills the turn portrait; a change of health
+ * plays on the portrait. The GM's panel changes health and conditions through the same store actions as
+ * the token's own controls, so Atlas's undo takes them back.
+ */
+export class AtlasMapLink {
+  private watched: { readonly store: AtlasMapStore; readonly stop: () => void } | null = null;
+  private lastTurn = '';
+  private lastHp = new Map<string, number>();
+  private summary = '';
+  /** A read in progress: a read its own writes cause runs once it ends, never inside it. */
+  private reading = false;
+  private again: boolean | null = null;
+  private readonly listeners = new Set<() => void>();
+  private readonly stops: Array<() => void>;
+
+  constructor(
+    private readonly app: App,
+    private readonly stage: StageStore,
+    private readonly catalog: ConditionCatalog,
+    private readonly options: MapLinkOptions,
+  ) {
+    this.stops = [
+      // Portraits added or tied to a note find their tokens at once; the turn portrait follows its switch.
+      stage.subscribe(() => this.read(false)),
+      catalog.onChange(() => this.read(false)),
+      this.atlasPlugin()?.presentedScene?.onChange(() => this.sync()) ?? ((): void => undefined),
+    ];
+  }
+
+  /** Calls `listener` when the fight's combatants, their health or the turn changed (for the panel). */
+  onChange(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  /** Watches the map players are shown (or the map last used), again after views opened or closed. */
+  sync(): void {
+    const store = this.mapStore();
+    if (store === this.watched?.store) return;
+    this.watched?.stop();
+    this.watched = store ? { store, stop: store.subscribe(() => this.read(true)) } : null;
+    this.lastTurn = '';
+    this.lastHp = new Map();
+    this.read(true);
+  }
+
+  /** Reads the map again: a character's note may name other art for the turn portrait. */
+  refresh(): void {
+    this.read(false);
+  }
+
+  destroy(): void {
+    this.watched?.stop();
+    this.stops.forEach((stop) => stop());
+  }
+
+  /** The running fight's combatants, for the panel. */
+  combatants(): Combatant[] {
+    return combatants(this.watched?.store.getState());
+  }
+
+  /** The conditions tokens on the watched map may carry. */
+  mapConditions(): ReturnType<ConditionCatalog['forMap']> {
+    return this.catalog.forMap(this.watched?.store.getState().mapPath);
+  }
+
+  /** Damage (negative) or healing on the token's hit points, kept between 0 and its maximum. False without a map or hit points. */
+  changeHp(tokenId: string, delta: number): boolean {
+    const state = this.watched?.store.getState();
+    const token = state?.objects?.tokens?.[tokenId];
+    const hp = token ? vitalsOf(token) : null;
+    if (!state?.updateTokens || !token || !hp || delta === 0) return false;
+    const current = Math.max(0, Math.min(hp.max, hp.current + delta));
+    // The whole record, from the token as the store holds it now (`resourceUpdate` in Atlas).
+    state.updateTokens([{ id: tokenId, changes: { resources: { ...token.resources, [HP_KEY]: { current, max: hp.max } } } }]);
+    return true;
+  }
+
+  /** Gives the token a condition, or takes it off. */
+  setCondition(tokenId: string, conditionId: string, on: boolean): boolean {
+    const state = this.watched?.store.getState();
+    if (!state?.setTokensCondition || !state.objects?.tokens?.[tokenId]) return false;
+    state.setTokensCondition([tokenId], conditionId, on);
+    return true;
+  }
+
+  private atlasPlugin(): AtlasPlugin | null {
+    const plugins = (this.app as unknown as { plugins?: { plugins?: Record<string, unknown> } }).plugins?.plugins;
+    return (plugins?.['atlas-vtt'] as AtlasPlugin | undefined) ?? null;
+  }
+
+  private mapStore(): AtlasMapStore | null {
+    const leaves = this.app.workspace.getLeavesOfType(ATLAS_VIEW_TYPE);
+    const storeOf = (leaf: WorkspaceLeaf | undefined): AtlasMapStore | null =>
+      (leaf?.view as unknown as { atlasStore?: AtlasMapStore } | undefined)?.atlasStore ?? null;
+    const presented = this.atlasPlugin()?.presentedScene?.get()?.filePath;
+    const shown = presented ? leaves.find((leaf) => storeOf(leaf)?.getState().mapPath === presented) : undefined;
+    const recent = this.app.workspace.getMostRecentLeaf();
+    return storeOf(shown) ?? (recent?.view.getViewType() === ATLAS_VIEW_TYPE ? storeOf(recent) : null) ?? storeOf(leaves[0]);
+  }
+
+  private read(mapChanged: boolean): void {
+    if (this.reading) {
+      this.again = (this.again ?? false) || mapChanged;
+      return;
+    }
+    this.reading = true;
+    try {
+      this.readOnce(mapChanged);
+    } finally {
+      this.reading = false;
+    }
+    const again = this.again;
+    this.again = null;
+    if (again !== null) this.read(again);
+  }
+
+  private readOnce(mapChanged: boolean): void {
+    const map = this.watched?.store.getState();
+    const tokens = Object.values(map?.objects?.tokens ?? {});
+    const fighting = fightOn(map);
+    const holders = new Set(turnHolders(map));
+    const definitions = this.catalog.byId();
+    const live = new Map<string, LiveState>();
+    const holding = new Set<string>();
+    const shownTokens = new Set<string>();
+    for (const portrait of this.stage.get().portraits) {
+      const token = this.tokenOf(portrait, tokens);
+      if (!token) continue;
+      shownTokens.add(token.id);
+      const turn = holders.has(token.id);
+      if (turn) holding.add(portrait.id);
+      live.set(portrait.id, {
+        tokenId: token.id,
+        hp: fighting ? vitalsOf(token) : null,
+        turn,
+        conditions: liveConditions(token.conditions, token.conditionValues, definitions),
+      });
+    }
+    this.stage.setLive(live);
+    this.stage.setShowcase(this.showcase(map, tokens, holders, definitions));
+    for (const figure of this.stage.get().showcase?.figures ?? []) shownTokens.add(figure.tokenId);
+    this.playHealth(tokens, shownTokens);
+    this.tell();
+    if (mapChanged) this.followTurn(map, tokens, holders, holding);
+  }
+
+  /** Who holds the turn, as the turn portrait shows them; null when it is off, outside a fight, or nobody has art. */
+  private showcase(map: ReturnType<AtlasMapStore['getState']> | undefined, tokens: readonly AtlasToken[], holders: ReadonlySet<string>, definitions: ReturnType<ConditionCatalog['byId']>): Showcase | null {
+    const state = this.stage.get();
+    if (!state.effects.turnPortrait || !fightOn(map) || holders.size === 0) return null;
+    const players = this.options.showcaseWho() === 'players';
+    const tag = this.options.protagonistTag();
+    const figures: ShowcaseFigure[] = [];
+    for (const token of tokens) {
+      if (!holders.has(token.id) || token.isHidden) continue;
+      if (players && !onPlayersSide(token) && !(token.tags ?? []).some((t) => sameTag(t, tag))) continue;
+      const portrait = state.portraits.find((p) => this.tokenOf(p, [token]));
+      const path = portrait?.path ?? this.options.artOf(token);
+      if (!path) continue;
+      figures.push({
+        tokenId: token.id,
+        path,
+        name: portrait?.name ?? tokenName(token),
+        flipped: portrait?.flipped ?? false,
+        hp: vitalsOf(token),
+        showHp: portrait?.showHp ?? true,
+        conditions: liveConditions(token.conditions, token.conditionValues, definitions),
+      });
+    }
+    return figures.length > 0 ? { key: turnKey(map), figures } : null;
+  }
+
+  /** A change of health on a token the stage shows plays on its portrait: the first reading of a token plays nothing. */
+  private playHealth(tokens: readonly AtlasToken[], shown: ReadonlySet<string>): void {
+    const seen = new Map<string, number>();
+    for (const token of tokens) {
+      const hp = vitalsOf(token);
+      if (!hp) continue;
+      seen.set(token.id, hp.current);
+      const before = this.lastHp.get(token.id);
+      if (before !== undefined && before !== hp.current && shown.has(token.id)) this.stage.pulse({ kind: 'hit', tokenId: token.id, amount: hp.current - before });
+    }
+    this.lastHp = seen;
+  }
+
+  private tell(): void {
+    const summary = JSON.stringify([this.combatants(), this.mapConditions().length]);
+    if (summary === this.summary) return;
+    this.summary = summary;
+    for (const listener of this.listeners) listener();
+  }
+
+  private followTurn(map: ReturnType<AtlasMapStore['getState']> | undefined, tokens: readonly AtlasToken[], holders: ReadonlySet<string>, holding: ReadonlySet<string>): void {
+    if (!this.options.turnSpotlight()) return;
+    const key = turnKey(map);
+    if (key === this.lastTurn) return;
+    const ended = this.lastTurn !== '' && key === '';
+    this.lastTurn = key;
+    // The fight ended: the spotlight it gave goes.
+    if (ended) this.stage.turnSpotlight(new Set());
+    if (!key) return;
+    if (holding.size === 0 && this.options.bringsIn()) {
+      for (const token of tokens) if (holders.has(token.id) && token.imagePath && !token.isHidden) this.stage.add(this.options.portraitOf(token));
+      const brought = new Set(this.stage.get().portraits.filter((p) => tokens.some((t) => holders.has(t.id) && this.tokenOf(p, [t]))).map((p) => p.id));
+      this.stage.turnSpotlight(brought);
+      return;
+    }
+    // Whoever holds the turn takes the spotlight; a turn of someone not on stage leaves nobody in it.
+    this.stage.turnSpotlight(holding);
+  }
+
+  /** The token a portrait shows: by the character's note, the library token, the picture, then the name. */
+  private tokenOf(portrait: Portrait, tokens: readonly AtlasToken[]): AtlasToken | undefined {
+    const visible = tokens.filter((t) => !t.isHidden);
+    const note = portrait.notePath;
+    return (
+      (note ? visible.find((t) => t.notePath === note || t.statblockPath === note) : undefined) ??
+      (portrait.assetId ? visible.find((t) => t.assetId === portrait.assetId) : undefined) ??
+      visible.find((t) => t.imagePath !== undefined && (t.imagePath === portrait.source || t.imagePath === portrait.path)) ??
+      visible.find((t) => t.imagePath !== undefined && this.options.showsPicture(portrait.path, t.imagePath, tokenName(t))) ??
+      visible.find((t) => nameKey(tokenName(t)) !== '' && nameKey(tokenName(t)) === nameKey(portrait.name))
+    );
+  }
+}

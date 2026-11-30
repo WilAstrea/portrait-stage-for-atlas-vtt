@@ -8,6 +8,8 @@ export interface AtlasImage {
   readonly path: string;
   readonly name: string;
   readonly tags: readonly string[];
+  /** The character's note the token links (its note, else its statblock's), the hub of portrait and token. */
+  readonly notePath: string | null;
 }
 
 const COLLECTIONS_PREFIX = 'atlas-vtt/collections/';
@@ -25,6 +27,8 @@ interface RecordFields {
   readonly imagePath?: unknown;
   readonly tags?: unknown;
   readonly collection?: unknown;
+  readonly notePath?: unknown;
+  readonly statblockPath?: unknown;
 }
 
 /** Tag ids to names, by collection: assets made by older versions keep tag ids instead of names. */
@@ -34,7 +38,7 @@ function recordOf(json: unknown): RecordFields | null {
   if (typeof json !== 'object' || json === null) return null;
   // Record files keep the record under `atlasRecord`, beside a payload older versions read.
   const record = (json as { atlasRecord?: unknown }).atlasRecord;
-  return (typeof record === 'object' && record !== null ? record : json) as RecordFields;
+  return typeof record === 'object' && record !== null ? record : json;
 }
 
 /** The tag ids and names a collection defines (`collection.json`'s `tags`, keyed `tokens:<id>`). */
@@ -125,7 +129,7 @@ export class AtlasAssetResolver {
         const record = recordOf(value);
         if (this.cache.has(id) || !record || (record.type !== undefined && record.type !== 'token')) continue;
         const collection = typeof record.collection === 'string' ? record.collection : null;
-        const image = this.imageOf(record, id, collection ? tagMapOf(collections[collection]) : new Map());
+        const image = this.imageOf(record, id, collection ? tagMapOf(collections[collection]) : new Map<string, string>());
         if (image) this.cache.set(id, image);
       }
     }
@@ -147,7 +151,8 @@ export class AtlasAssetResolver {
     const file = this.app.vault.getAbstractFileByPath(normalizePath(record.imagePath));
     if (!(file instanceof TFile) || !isImageFile(file)) return null;
     const tags = Array.isArray(record.tags) ? (record.tags as unknown[]).filter((t): t is string => typeof t === 'string').map((t) => tagNames.get(t) ?? t) : [];
-    return { id, path: file.path, name: typeof record.name === 'string' && record.name !== '' ? record.name : file.basename, tags };
+    const note = [record.notePath, record.statblockPath].find((v): v is string => typeof v === 'string' && v.endsWith('.md')) ?? null;
+    return { id, path: file.path, name: typeof record.name === 'string' && record.name !== '' ? record.name : file.basename, tags, notePath: note };
   }
 
   private async readJson(path: string): Promise<unknown> {

@@ -23,6 +23,26 @@ export class ImagePickerModal extends FuzzySuggestModal<TFile> {
   }
 }
 
+/** Picks a markdown note: the character's note a portrait is tied to. */
+export class NotePickerModal extends FuzzySuggestModal<TFile> {
+  constructor(app: App, private readonly onPick: (file: TFile) => void) {
+    super(app);
+    this.setPlaceholder(t('suggest.note'));
+  }
+
+  getItems(): TFile[] {
+    return this.app.vault.getMarkdownFiles().filter((file) => !file.path.startsWith('atlas-vtt/'));
+  }
+
+  getItemText(file: TFile): string {
+    return file.path;
+  }
+
+  onChooseItem(file: TFile): void {
+    this.onPick(file);
+  }
+}
+
 /** Picks a portrait on stage, to give it another image. */
 export class PortraitPickerModal extends SuggestModal<Portrait> {
   constructor(app: App, private readonly portraits: readonly Portrait[], private readonly onPick: (portrait: Portrait) => void) {
@@ -112,7 +132,7 @@ export class ConfirmModal extends Modal {
       .addButton((button) =>
         button
           .setButtonText(t('common.ok'))
-          .setWarning()
+          .setDestructive()
           .onClick(() => {
             this.close();
             this.onConfirm();

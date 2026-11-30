@@ -1,3 +1,5 @@
+import { FIGURE_CSS } from './figureCss';
+
 /** Marks the style element the stage adds to a document, so it is added once. */
 export const STAGE_STYLE_ID = 'atlas-portrait-stage-style';
 
@@ -30,7 +32,7 @@ export const STAGE_CSS = `
   transition: opacity calc(var(--aps-duration, 450ms) * 1.6) ease;
 }
 .aps-stage.has-cast .aps-vignette { opacity: 1; }
-.aps-cast { z-index: 2; transition: opacity var(--aps-duration, 450ms) ease; }
+.aps-cast { z-index: 3; transition: opacity var(--aps-duration, 450ms) ease; }
 .aps-stage.is-hidden .aps-cast { opacity: 0; }
 /* Film bars. */
 .aps-bar {
@@ -38,7 +40,8 @@ export const STAGE_CSS = `
   left: 0;
   right: 0;
   height: 11%;
-  z-index: 40;
+  /* Under the figures: their health bars and badges stand on the bars, as captions do. */
+  z-index: 2;
   background: #000;
   transition: transform calc(var(--aps-duration, 450ms) * 1.5) var(--aps-ease);
 }
@@ -63,59 +66,43 @@ export const STAGE_CSS = `
 @keyframes aps-rain-far { to { background-position: 0 320px; } }
 @keyframes aps-rain-near { to { background-position: 0 480px; } }
 @media (prefers-reduced-motion: reduce) { .aps-rain-far, .aps-rain-near { animation-duration: 6s; } }
-/* Health over the head of whoever holds the turn, as Atlas draws it on the map. */
-.aps-hp {
-  position: absolute;
-  left: 50%;
-  bottom: calc(100% + 1.2cqh);
-  translate: -50% 0;
-  width: 22cqh;
-  height: 3.4cqh;
-  min-width: 120px;
-  min-height: 22px;
-  border-radius: 999px;
-  border: .35cqh solid #1a1a1a;
-  background: #2a2a2a;
-  box-shadow: 0 .4cqh 1.2cqh rgba(0, 0, 0, .5);
-  overflow: hidden;
-  opacity: 0;
-  transform: translateY(1.5cqh);
-  transition: opacity var(--aps-duration, 450ms) ease, transform var(--aps-duration, 450ms) var(--aps-ease), bottom var(--aps-duration, 450ms) var(--aps-ease);
-}
-.aps-portrait.has-hp .aps-hp { opacity: 1; transform: none; }
-/* Over the head of a portrait the spotlight makes taller. */
-.aps-portrait.is-spotlight .aps-hp { bottom: calc(104% + 1.2cqh); }
-.aps-hp-fill {
-  position: absolute;
-  inset: 0 auto 0 0;
-  background: var(--aps-hp-color, #22c55e);
-  border-radius: 999px;
-  transition: width calc(var(--aps-duration, 450ms) * 1.4) var(--aps-ease), background-color var(--aps-duration, 450ms) ease;
-}
-.aps-hp-text {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #fff;
-  font: 700 2.2cqh/1 var(--font-interface, system-ui, sans-serif);
-  -webkit-text-stroke: .25cqh #000;
-  paint-order: stroke fill;
-  letter-spacing: .02em;
-}
-
 .aps-portrait {
-  --aps-h: calc(var(--aps-height-num, 82) * var(--aps-scale, 1) * 1cqh);
+  --aps-h: calc(var(--aps-height-num, 82) * var(--aps-scale, 1) * var(--aps-frame, 1) * 1cqh);
   position: absolute;
-  bottom: var(--aps-bottom, 0%);
+  bottom: calc(var(--aps-bottom, 0%) + var(--aps-frame-bottom, 0%));
   height: var(--aps-h);
   /* Width from the picture's own proportions, never from the room left to the stage's edge. */
   width: calc(var(--aps-h) * var(--aps-ratio, .5));
   translate: -50% 0;
-  transition: left var(--aps-duration, 450ms) var(--aps-ease), height var(--aps-duration, 450ms) var(--aps-ease),
-    width var(--aps-duration, 450ms) var(--aps-ease);
+  transition: left var(--aps-duration, 450ms) var(--aps-ease), height calc(var(--aps-duration, 450ms) * 1.5) var(--aps-ease),
+    width calc(var(--aps-duration, 450ms) * 1.5) var(--aps-ease), bottom calc(var(--aps-duration, 450ms) * 1.5) var(--aps-ease);
 }
+/* With the film bars, everyone fits the frame between them: feet on the lower bar, heads under the upper. */
+.aps-stage.is-cinema { --aps-frame: .78; --aps-frame-bottom: 11%; }
+/* The turn portrait: whoever holds the turn, alone, large and lit between the bars; the stage steps aside. */
+.aps-showcase { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.aps-showcase-shade {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: linear-gradient(to var(--aps-showcase-away, right), rgba(0, 0, 0, .55) 0%, rgba(0, 0, 0, 0) 55%);
+  transition: opacity calc(var(--aps-duration, 450ms) * 1.5) ease;
+}
+.aps-stage.has-showcase .aps-showcase-shade { opacity: 1; }
+.aps-stage.has-showcase .aps-cast { opacity: 0; }
+.aps-turn {
+  --aps-h: calc(78cqh * var(--aps-showcase-height, 1));
+  position: absolute;
+  bottom: 11%;
+  height: var(--aps-h);
+  width: calc(var(--aps-h) * var(--aps-ratio, .5));
+  transition: left var(--aps-duration, 450ms) var(--aps-ease), right var(--aps-duration, 450ms) var(--aps-ease);
+}
+/* The turn portrait stands at the window's edge: its health and badges start from that edge, never past it. */
+.aps-turn .aps-hp, .aps-turn .aps-badges { translate: 0 0; }
+.aps-turn[data-side='left'] .aps-hp, .aps-turn[data-side='left'] .aps-badges { left: 4%; right: auto; }
+.aps-turn[data-side='right'] .aps-hp, .aps-turn[data-side='right'] .aps-badges { left: auto; right: 4%; }
+.aps-turn .aps-light { filter: drop-shadow(0 0 2.2cqh rgba(255, 236, 190, .55)) drop-shadow(0 .8cqh 1.6cqh rgba(0, 0, 0, .5)); }
 /* Every state names the same filters in the same order, so the browser can fade between them
    (into black and white and back, into the spotlight and out) instead of jumping. */
 .aps-light {
@@ -140,39 +127,6 @@ export const STAGE_CSS = `
 .aps-stage.has-spotlight .aps-portrait.is-benched .aps-light {
   filter: grayscale(1) brightness(var(--aps-dim, .45)) saturate(1) drop-shadow(0 0 14px rgba(255, 236, 190, 0)) drop-shadow(0 6px 14px rgba(0, 0, 0, .45));
 }
-.aps-motion { width: 100%; height: 100%; transform-origin: 50% 100%; }
-.aps-figure {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  transition: transform var(--aps-duration, 450ms) var(--aps-ease), filter var(--aps-duration, 450ms) ease;
-  filter: sepia(0) saturate(1) hue-rotate(0deg) brightness(1) drop-shadow(0 0 16px rgba(0, 0, 0, 0));
-}
-.aps-figure.is-flipped { transform: scaleX(-1); }
-/* Emotions: a tint and a glow on the picture, a way of moving on its frame. */
-.aps-portrait.is-joy .aps-figure { filter: sepia(.25) saturate(1.3) hue-rotate(-10deg) brightness(1.08) drop-shadow(0 0 16px rgba(255, 210, 90, .55)); }
-.aps-portrait.is-sadness .aps-figure { filter: sepia(.4) saturate(.6) hue-rotate(170deg) brightness(.85) drop-shadow(0 0 16px rgba(90, 140, 255, .35)); }
-.aps-portrait.is-anger .aps-figure { filter: sepia(.5) saturate(1.8) hue-rotate(-30deg) brightness(.95) drop-shadow(0 0 16px rgba(255, 60, 40, .6)); }
-.aps-portrait.is-fear .aps-figure { filter: sepia(.15) saturate(.4) hue-rotate(200deg) brightness(1.05) drop-shadow(0 0 16px rgba(170, 120, 255, .4)); }
-.aps-portrait.is-love .aps-figure { filter: sepia(.3) saturate(1.4) hue-rotate(-40deg) brightness(1.05) drop-shadow(0 0 16px rgba(255, 120, 190, .6)); }
-.aps-portrait.is-hurt .aps-figure { filter: sepia(.6) saturate(1.5) hue-rotate(-35deg) brightness(.85) drop-shadow(0 0 16px rgba(220, 30, 30, .45)); }
-.aps-portrait.is-tired .aps-figure { filter: sepia(.2) saturate(.6) hue-rotate(0deg) brightness(.8) drop-shadow(0 0 16px rgba(0, 0, 0, 0)); }
-.aps-portrait.is-joy .aps-motion { animation: aps-joy 2.6s ease-in-out infinite; }
-.aps-portrait.is-sadness .aps-motion { animation: aps-sadness 5s ease-in-out infinite; }
-.aps-portrait.is-anger .aps-motion { animation: aps-anger .32s linear infinite; }
-.aps-portrait.is-fear .aps-motion { animation: aps-fear .2s linear infinite; }
-.aps-portrait.is-love .aps-motion { animation: aps-love 1.4s ease-in-out infinite; }
-.aps-portrait.is-hurt .aps-motion { animation: aps-hurt-hit .5s ease-out 1, aps-hurt 4s ease-in-out .5s infinite; }
-.aps-portrait.is-tired .aps-motion { animation: aps-tired 6s ease-in-out infinite; }
-@keyframes aps-joy { 0%, 45%, 100% { transform: none; } 10% { transform: translateY(-2.5%); } 20% { transform: none; } 30% { transform: translateY(-1.4%); } }
-@keyframes aps-sadness { 0%, 100% { transform: translateY(1%); } 50% { transform: translateY(2.4%) rotate(-.6deg); } }
-@keyframes aps-anger { 0%, 100% { transform: translate(0, 0); } 25% { transform: translate(.6%, -.3%); } 50% { transform: translate(-.5%, .2%); } 75% { transform: translate(.4%, .3%); } }
-@keyframes aps-fear { 0%, 100% { transform: translate(0, 0) scale(.985); } 33% { transform: translate(.3%, .1%) scale(.985); } 66% { transform: translate(-.3%, -.1%) scale(.985); } }
-@keyframes aps-love { 0%, 28%, 70%, 100% { transform: none; } 14% { transform: scale(1.025); } 42% { transform: scale(1.02); } }
-@keyframes aps-hurt-hit { 0% { transform: none; } 20% { transform: translateX(-3%) rotate(-3deg); } 100% { transform: none; } }
-@keyframes aps-hurt { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-1deg) translateY(.8%); } }
-@keyframes aps-tired { 0%, 100% { transform: none; } 50% { transform: rotate(-1.5deg) translateY(1%); } }
-@media (prefers-reduced-motion: reduce) { .aps-motion { animation: none !important; } }
 /* Whatever the host's own image rules say: the picture fills its box and keeps its proportions. */
 .aps-stage .aps-image.aps-image {
   position: absolute;
@@ -187,6 +141,7 @@ export const STAGE_CSS = `
   user-select: none;
   -webkit-user-drag: none;
 }
+${FIGURE_CSS}
 `;
 
 /** Adds the stage's style to `doc` once. */

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as ops from '../src/stage/stageState';
 import { placePortraits } from '../src/stage/layout';
-import { DEFAULT_LOOK, EMPTY_STAGE, type StageState } from '../src/stage/types';
+import { DEFAULT_LOOK, EMPTY_STAGE, type LiveState, type StageState } from '../src/stage/types';
 
 let counter = 0;
 const makeId = (): string => `p${++counter}`;
@@ -64,7 +64,7 @@ describe('moving', () => {
 describe('reading stored stages', () => {
   it('drops broken entries and duplicate places', () => {
     const read = ops.readStage({ portraits: [{ id: 'a', path: 'a.png', slot: 1 }, { id: 'b', path: 'b.png', slot: 1 }, { id: 'c', slot: 2 }, null], visible: false });
-    expect(read).toEqual({ portraits: [{ id: 'a', path: 'a.png', name: 'a.png', slot: 1, flipped: false, scale: 100, spotlight: false, benched: false, offsetPct: 0, emotion: null, assetId: null, source: null, showHp: true, hp: null, turn: false }], visible: false, effects: { cinema: false, blur: false, rain: false } });
+    expect(read).toEqual({ portraits: [{ id: 'a', path: 'a.png', name: 'a.png', slot: 1, flipped: false, scale: 100, spotlight: false, benched: false, offsetPct: 0, assetId: null, source: null, notePath: null, showHp: true, tokenId: null, hp: null, turn: false, conditions: [] }], visible: false, effects: { cinema: false, blur: false, rain: false, turnPortrait: true }, showcase: null });
     expect(ops.readStage('nope')).toBeNull();
   });
 });
@@ -121,7 +121,7 @@ describe('scenes', () => {
   it('keeps the showing of who stays, so they walk instead of entering again', () => {
     const state = stageOf(3);
     const keep = state.portraits[0]!;
-    const scene = [{ ...ops.sceneOf(state)[0]!, slot: 4, benched: true }, { path: 'new.png', name: 'New', slot: 0, flipped: true, scale: 80, spotlight: false, benched: false, offsetPct: 0, emotion: null, assetId: null, source: null, showHp: true }];
+    const scene = [{ ...ops.sceneOf(state)[0]!, slot: 4, benched: true }, { path: 'new.png', name: 'New', slot: 0, flipped: true, scale: 80, spotlight: false, benched: false, offsetPct: 0, assetId: null, source: null, notePath: null, showHp: true }];
     const applied = ops.applyScene(state, scene, makeId);
     expect(applied.portraits).toHaveLength(2);
     expect(applied.portraits.find((p) => p.path === keep.path)).toMatchObject({ id: keep.id, slot: 4, benched: true });
@@ -130,7 +130,7 @@ describe('scenes', () => {
 
   it('reads stored scenes and drops broken ones', () => {
     const scenes = ops.readScenes([{ id: 's', name: 'Taberna', portraits: [{ path: 'a.png', name: 'A', slot: 2, benched: true }] }, { name: 'sin id' }, 4]);
-    expect(scenes).toEqual([{ id: 's', name: 'Taberna', portraits: [{ path: 'a.png', name: 'A', slot: 2, flipped: false, scale: 100, spotlight: false, benched: true, offsetPct: 0, emotion: null, assetId: null, source: null, showHp: true }] }]);
+    expect(scenes).toEqual([{ id: 's', name: 'Taberna', portraits: [{ path: 'a.png', name: 'A', slot: 2, flipped: false, scale: 100, spotlight: false, benched: true, offsetPct: 0, assetId: null, source: null, notePath: null, showHp: true }] }]);
   });
 });
 
@@ -169,10 +169,29 @@ describe('the fight', () => {
   it('only changes the stage when the map tells something new', () => {
     const state = stageOf(2);
     const id = state.portraits[0]!.id;
-    const live = new Map([[id, { hp: { current: 30, max: 50 }, turn: true }]]);
-    const once = ops.setLive(state, live);
-    expect(once.portraits[0]).toMatchObject({ hp: { current: 30, max: 50 }, turn: true });
-    expect(ops.setLive(once, new Map([[id, { hp: { current: 30, max: 50 }, turn: true }]]))).toBe(once);
-    expect(ops.sceneOf(once)[0]).not.toHaveProperty('hp');
+    const poisoned = { id: 'poisoned', name: 'Poisoned', color: '#22aa22', icon: 'poison' as const, vfx: 'poison' as const };
+    const live = (): Map<string, LiveState> => new Map([[id, { tokenId: 't1', hp: { current: 30, max: 50 }, turn: true, conditions: [poisoned] }]]);
+    const once = ops.setLive(state, live());
+    expect(once.portraits[0]).toMatchObject({ tokenId: 't1', hp: { current: 30, max: 50 }, turn: true, conditions: [poisoned] });
+    expect(ops.setLive(once, live())).toBe(once);
+    for (const field of ['hp', 'tokenId', 'conditions', 'turn']) expect(ops.sceneOf(once)[0]).not.toHaveProperty(field);
+  });
+
+  it('keeps the turn portrait until the turn or what it shows changes', () => {
+    const state = stageOf(1);
+    const figure = { tokenId: 't1', path: 'kakapo.png', name: 'Kakapo', flipped: false, hp: { current: 9, max: 12 }, showHp: true, conditions: [] };
+    const shown = ops.setShowcase(state, { key: 'r1:t1', figures: [figure] });
+    expect(shown.showcase?.figures[0]?.name).toBe('Kakapo');
+    expect(ops.setShowcase(shown, { key: 'r1:t1', figures: [{ ...figure }] })).toBe(shown);
+    expect(ops.setShowcase(shown, { key: 'r1:t1', figures: [{ ...figure, hp: { current: 4, max: 12 } }] })).not.toBe(shown);
+    expect(ops.readStage(JSON.parse(JSON.stringify(shown)))?.showcase).toBeNull();
+  });
+
+  it('ties a portrait to its note and keeps it in saved scenes', () => {
+    const state = stageOf(1);
+    const id = state.portraits[0]!.id;
+    const tied = ops.setNote(state, id, 'Personajes/Kaelen.md');
+    expect(ops.sceneOf(tied)[0]?.notePath).toBe('Personajes/Kaelen.md');
+    expect(ops.readStage(JSON.parse(JSON.stringify(tied)))?.portraits[0]?.notePath).toBe('Personajes/Kaelen.md');
   });
 });

@@ -1,6 +1,7 @@
 const P = HTMLElement.prototype as any;
 P.createEl = function (tag: string, o: any = {}) { const e = document.createElement(tag); if (o.cls) e.className = o.cls; if (o.text) e.textContent = o.text; for (const [k, v] of Object.entries(o.attr ?? {})) e.setAttribute(k, String(v)); this.appendChild(e); return e; };
 P.createDiv = function (o: any = {}) { return this.createEl('div', o); };
+P.createSpan = function (o: any = {}) { return this.createEl('span', o); };
 P.empty = function () { this.innerHTML = ''; };
 P.setText = function (t: string) { this.textContent = t; };
 P.addClass = function (c: string) { this.classList.add(c); };

@@ -4,3 +4,4 @@ export class TFile {
   get extension(): string { return this.path.split('.').pop()!; }
 }
 export const normalizePath = (p: string): string => p;
+export function getLanguage(): string { return 'en'; }

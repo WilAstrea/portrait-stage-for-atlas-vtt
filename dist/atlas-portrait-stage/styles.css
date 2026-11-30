@@ -95,7 +95,7 @@
 
 /* ── First-run tutorial ──────────────────────────────────────────────── */
 .aps-tour { width: min(520px, 92vw); }
-.aps-tour-step { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; min-height: 250px; }
+.aps-tour-step { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; min-height: 290px; }
 .aps-tour-icon {
   display: flex; align-items: center; justify-content: center;
   width: 56px; height: 56px; border-radius: 999px;
@@ -103,7 +103,15 @@
   color: var(--interactive-accent);
 }
 .aps-tour-icon svg { width: 28px; height: 28px; }
-.aps-tour-step h3 { margin: 4px 0 0; }
+.aps-tour-step h3 { margin: 4px 0 0; display: flex; align-items: center; gap: 8px; }
+.aps-tour-new {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-semibold);
+}
 .aps-tour-step ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; color: var(--text-muted); }
 .aps-tour-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 16px; }
 .aps-tour-dots { display: flex; gap: 6px; }
@@ -253,7 +261,7 @@
 }
 .aps-preview-hint { font-size: var(--font-ui-smaller); color: var(--text-faint); }
 
-/* ── 0.4: Atlas asset manager button, effects, emotions, low resolution ── */
+/* ── 0.4: Atlas asset manager button, effects, low resolution ─────────── */
 .aps-toolbar { align-items: center; }
 /* Shaped like Atlas's own floating controls: a dark capsule with an icon and a word. */
 .aps-icon.aps-atlas-button.aps-atlas-button {
@@ -289,13 +297,6 @@
   white-space: nowrap;
   cursor: pointer;
 }
-.aps-slot.is-joy .aps-thumb img { filter: sepia(.25) saturate(1.3) hue-rotate(-10deg) brightness(1.08); }
-.aps-slot.is-sadness .aps-thumb img { filter: sepia(.4) saturate(.6) hue-rotate(170deg) brightness(.85); }
-.aps-slot.is-anger .aps-thumb img { filter: sepia(.5) saturate(1.8) hue-rotate(-30deg) brightness(.95); }
-.aps-slot.is-fear .aps-thumb img { filter: sepia(.15) saturate(.4) hue-rotate(200deg) brightness(1.05); }
-.aps-slot.is-love .aps-thumb img { filter: sepia(.3) saturate(1.4) hue-rotate(-40deg) brightness(1.05); }
-.aps-slot.is-hurt .aps-thumb img { filter: sepia(.6) saturate(1.5) hue-rotate(-35deg) brightness(.85); }
-.aps-slot.is-tired .aps-thumb img { filter: sepia(.2) saturate(.6) brightness(.8); }
 .aps-slot .aps-thumb img { transition: filter 300ms ease, transform 300ms ease; }
 .aps-preview-item img { transition: filter 300ms ease; }
 .aps-slot.is-benched.is-benched .aps-thumb img { filter: grayscale(1) brightness(.75); }
@@ -328,3 +329,50 @@
 .aps-text-button.is-auto { outline: 1px dashed var(--interactive-accent); }
 .aps-preview-item { cursor: pointer; }
 .aps-preview-item.is-dragging { cursor: ew-resize; }
+
+/* ── 0.6: conditions, character notes, the fight ─────────────────────── */
+.aps-condition-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(0, 0, 0, .45);
+  flex: none;
+}
+.menu-item-icon .aps-condition-dot { width: 12px; height: 12px; }
+.aps-slot-conditions { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; }
+.aps-actions .aps-icon.is-faint { opacity: .45; }
+.aps-combat { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--background-modifier-border); }
+.aps-section-title { display: flex; align-items: center; gap: 6px; font-weight: var(--font-semibold); }
+.aps-section-icon { display: inline-flex; color: var(--text-muted); }
+.aps-combat-none { padding: 2px 0; }
+.aps-combatant {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 8px;
+  border-radius: var(--radius-m);
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+}
+.aps-combatant.is-turn { border-color: var(--interactive-accent); box-shadow: 0 0 0 1px var(--interactive-accent); }
+.aps-combatant.is-hidden-token { opacity: .7; }
+.aps-combatant-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.aps-combatant-name { font-weight: var(--font-semibold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aps-combatant-hp { font-variant-numeric: tabular-nums; font-size: var(--font-ui-small); color: var(--text-muted); }
+.aps-combatant-bar { height: 5px; border-radius: 999px; background: var(--background-modifier-border); overflow: hidden; }
+.aps-combatant-fill { height: 100%; border-radius: 999px; transition: width 300ms ease, background-color 300ms ease; }
+.aps-combatant-controls { display: flex; gap: 4px; align-items: center; }
+.aps-combatant-amount.aps-combatant-amount { width: 64px; flex: none; padding: 2px 6px; height: auto; font-variant-numeric: tabular-nums; }
+.aps-combat-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+  justify-content: center;
+  padding: 3px 6px;
+  font-size: var(--font-ui-smaller);
+  cursor: pointer;
+}
+.aps-combat-button.is-damage:hover { background: color-mix(in oklch, var(--color-red, #e93147) 30%, transparent); }
+.aps-combat-button.is-heal:hover { background: color-mix(in oklch, var(--color-green, #08b94e) 30%, transparent); }

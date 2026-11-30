@@ -1,7 +1,7 @@
-import type { Emotion, Pulse, StageEffects } from './emotions';
+import type { Pulse, StageEffects } from './effects';
 import * as ops from './stageState';
 import type { AddResult, NewPortrait } from './stageState';
-import { EMPTY_STAGE, type ImagePrefs, type LayoutMode, type LiveState, type ScenePortrait, type StageState } from './types';
+import { EMPTY_STAGE, type ImagePrefs, type LayoutMode, type LiveState, type ScenePortrait, type Showcase, type StageState } from './types';
 
 type Listener = (state: StageState) => void;
 
@@ -51,8 +51,14 @@ export class StageStore {
     for (const listener of this.pulseListeners) listener(pulse);
   }
 
-  setEmotion(id: string, emotion: Emotion | null): void {
-    this.set(ops.setEmotion(this.state, id, emotion));
+  /** Ties a portrait to its character's note (null unties it). */
+  setNote(id: string, notePath: string | null): void {
+    this.set(ops.setNote(this.state, id, notePath));
+  }
+
+  /** The turn portrait of the running fight, or none. */
+  setShowcase(showcase: Showcase | null): void {
+    this.set(ops.setShowcase(this.state, showcase));
   }
 
   /** What the map tells now (health, the turn), by portrait id. */

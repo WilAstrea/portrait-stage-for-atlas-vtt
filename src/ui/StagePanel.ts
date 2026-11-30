@@ -1,5 +1,6 @@
 import { Menu, Notice, type App } from 'obsidian';
-import { FLASH_COLORS } from '../stage/emotions';
+import type { Combatant } from '../atlas/atlasMap';
+import { FLASH_COLORS } from '../stage/effects';
 import { t } from '../i18n';
 import { imageFromDrop } from '../images';
 import type { SceneLibrary } from '../stage/SceneLibrary';
@@ -7,12 +8,14 @@ import type { StageStore } from '../stage/StageStore';
 import { SLOT_COUNT, type Portrait, type SavedScene, type StageLook, type StageState } from '../stage/types';
 import { ImagePickerModal } from './modals';
 import { iconButton, textButton } from './panelParts';
+import { drawCombat } from './combatSection';
 import { drawScenes } from './scenesSection';
 import { drawSlot } from './slotCard';
+import type { SlotMenuHost } from './slotMenus';
 import { drawPreview } from './stagePreview';
 
 /** What the panel needs of the plugin. */
-export interface PanelHost {
+export interface PanelHost extends SlotMenuHost {
   readonly store: StageStore;
   readonly scenes: SceneLibrary;
   look(): StageLook;
@@ -32,16 +35,23 @@ export interface PanelHost {
   toggleAssetManager(): boolean;
   /** Lets the GM pick the full-quality original of an Atlas token copy. */
   chooseOriginal(portrait: Portrait): void;
+  /** The running fight on the map players are shown, in turn order. */
+  combatants(): Combatant[];
+  changeHp(tokenId: string, delta: number): boolean;
+  /** Calls `listener` when the fight changed: who is in it, their health, the turn, the map's conditions. */
+  onCombatChange(listener: () => void): () => void;
 }
 
 /**
  * The GM's side of the stage, drawn into any element: Atlas's map view (from its toolbar) or
  * Obsidian's sidebar. The main actions, the stage in small to place portraits by hand, its six
- * places from left to right as players see them, and the saved scenes.
+ * places from left to right as players see them, the running fight, and the saved scenes.
  */
 export class StagePanel {
   private el: HTMLElement | null = null;
   private stops: Array<() => void> = [];
+  /** Amounts typed in the fight section, kept while the panel redraws. */
+  private readonly amounts = new Map<string, string>();
 
   /**
    * `assetManager` opens Atlas's asset manager of the map the panel stands in; without it, the host's
@@ -57,6 +67,7 @@ export class StagePanel {
       this.host.scenes.subscribe(() => this.draw()),
       this.host.onPlayerWindowChange(() => this.draw()),
       this.host.onLookChange(() => this.draw()),
+      this.host.onCombatChange(() => this.draw()),
     );
     const over = (event: DragEvent): void => event.preventDefault();
     const drop = (event: DragEvent): void => {
@@ -99,14 +110,20 @@ export class StagePanel {
     else drawPreview(el, state, { app: this.app, store: this.host.store, look: this.host.look(), aspect: this.host.playerAspect() });
     const grid = el.createDiv({ cls: 'aps-slots' });
     grid.toggleClass('is-hidden', !state.visible);
+    const host = this.host;
     const ctx = {
       app: this.app,
-      store: this.host.store,
-      addImage: (path: string, slot?: number) => this.host.addImage(path, slot),
-      chooseOriginal: (portrait: Portrait) => this.host.chooseOriginal(portrait),
+      store: host.store,
+      addImage: (path: string, slot?: number) => host.addImage(path, slot),
+      chooseOriginal: (portrait: Portrait) => host.chooseOriginal(portrait),
+      mapConditions: () => host.mapConditions(),
+      setCondition: (tokenId: string, conditionId: string, on: boolean) => host.setCondition(tokenId, conditionId, on),
+      linkNote: (portrait: Portrait) => host.linkNote(portrait),
+      unlinkNote: (portrait: Portrait) => host.unlinkNote(portrait),
+      openNote: (path: string) => host.openNote(path),
     };
     for (let slot = 0; slot < SLOT_COUNT; slot++) drawSlot(grid, slot, state.portraits.find((p) => p.slot === slot), ctx);
-    const host = this.host;
+    drawCombat(el, { combatants: () => host.combatants(), changeHp: (id, delta) => host.changeHp(id, delta), amounts: this.amounts });
     drawScenes(el, {
       app: this.app,
       scenes: host.scenes,
@@ -146,7 +163,10 @@ export class StagePanel {
 
     const effects = el.createDiv({ cls: 'aps-effects' });
     effects.createSpan({ cls: 'aps-effects-label', text: t('effects.title') });
-    const { cinema, blur, rain } = state.effects;
+    const { cinema, blur, rain, turnPortrait } = state.effects;
+    const turn = textButton(effects, 'square-user', t('effects.turnPortrait'), () => store.setEffect('turnPortrait', !turnPortrait));
+    turn.toggleClass('is-active', turnPortrait);
+    turn.setAttr('aria-label', t('effects.turnPortrait.desc'));
     const autoCinema = !cinema && this.host.look().spotlightCinema && state.portraits.some((p) => p.spotlight);
     const film = textButton(effects, 'rectangle-horizontal', autoCinema ? t('effects.cinemaAuto') : t('effects.cinema'), () => store.setEffect('cinema', !cinema));
     film.toggleClass('is-active', cinema);

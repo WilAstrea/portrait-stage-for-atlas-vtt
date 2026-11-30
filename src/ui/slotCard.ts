@@ -1,12 +1,12 @@
-import { Menu, type App } from 'obsidian';
+import type { App } from 'obsidian';
 import { isAtlasCopy } from '../atlas/originals';
-import { EMOTION_ICONS, EMOTIONS } from '../stage/emotions';
 import { t } from '../i18n';
 import { imageFromDrop, imageUrl } from '../images';
 import type { StageStore } from '../stage/StageStore';
 import { SLOT_COUNT, type Portrait } from '../stage/types';
 import { ImagePickerModal } from './modals';
 import { iconButton } from './panelParts';
+import { showConditionsMenu, showNoteMenu, type SlotMenuHost } from './slotMenus';
 
 const SCALE_STEP = 5;
 /** A picture shorter than this blurs at the size the stage shows it. */
@@ -14,7 +14,7 @@ const LOW_RES_PX = 700;
 /** Carries a portrait dragged between places in the panel. */
 const PORTRAIT_DRAG_TYPE = 'application/x-atlas-portrait-stage';
 
-export interface SlotContext {
+export interface SlotContext extends SlotMenuHost {
   readonly app: App;
   readonly store: StageStore;
   addImage(path: string, slot?: number): void;
@@ -75,8 +75,15 @@ export function drawSlot(grid: HTMLElement, slot: number, portrait: Portrait | u
   img.addEventListener('load', () => {
     if (img.naturalHeight > 0 && img.naturalHeight < LOW_RES_PX) lowRes(img.naturalHeight);
   });
-  if (portrait.emotion) card.addClass(`is-${portrait.emotion}`);
   card.createDiv({ cls: 'aps-name', text: portrait.name });
+  if (portrait.conditions.length > 0) {
+    // Its token's conditions, in Atlas's colours: the menu below changes them.
+    const dots = card.createDiv({ cls: 'aps-slot-conditions' });
+    for (const condition of portrait.conditions) {
+      const dot = dots.createSpan({ cls: 'aps-condition-dot', attr: { 'aria-label': condition.name, title: condition.name } });
+      dot.style.background = condition.color;
+    }
+  }
   if (portrait.hp) {
     // Its token's health on the map: a press switches its bar over the portrait off or on.
     const hp = card.createEl('button', {
@@ -94,27 +101,13 @@ export function drawSlot(grid: HTMLElement, slot: number, portrait: Portrait | u
   iconButton(actions, 'chevron-left', t('action.left'), () => store.shift(portrait.id, -1)).toggleClass('is-disabled', slot === 0);
   iconButton(actions, 'chevron-right', t('action.right'), () => store.shift(portrait.id, 1)).toggleClass('is-disabled', slot === SLOT_COUNT - 1);
   iconButton(actions, 'flip-horizontal-2', t('action.flip'), () => store.flip(portrait.id));
-  const feeling = iconButton(
-    actions,
-    portrait.emotion ? EMOTION_ICONS[portrait.emotion] : 'smile-plus',
-    portrait.emotion ? `${t('action.emotion')}: ${t(`emotion.${portrait.emotion}`)}` : t('action.emotion'),
-    (event) => {
-      const menu = new Menu();
-      for (const emotion of EMOTIONS) {
-        menu.addItem((item) =>
-          item
-            .setTitle(t(`emotion.${emotion}`))
-            .setIcon(EMOTION_ICONS[emotion])
-            .setChecked(portrait.emotion === emotion)
-            .onClick(() => store.setEmotion(portrait.id, portrait.emotion === emotion ? null : emotion)),
-        );
-      }
-      menu.addSeparator();
-      menu.addItem((item) => item.setTitle(t('emotion.none')).setIcon('circle-off').onClick(() => store.setEmotion(portrait.id, null)));
-      menu.showAtMouseEvent(event);
-    },
+  const states = iconButton(actions, 'activity', portrait.tokenId ? t('action.conditions') : t('action.conditions.noToken'), (event) => showConditionsMenu(event, portrait, ctx));
+  states.toggleClass('is-active', portrait.conditions.length > 0);
+  states.toggleClass('is-faint', portrait.tokenId === null);
+  iconButton(actions, portrait.notePath ? 'file-text' : 'file-plus', t('action.note'), (event) => showNoteMenu(event, portrait, ctx)).toggleClass(
+    'is-active',
+    portrait.notePath !== null,
   );
-  feeling.toggleClass('is-active', portrait.emotion !== null);
   iconButton(actions, 'minus', `${t('action.smaller')} (${portrait.scale}%)`, () => store.resize(portrait.id, portrait.scale - SCALE_STEP));
   iconButton(actions, 'plus', `${t('action.bigger')} (${portrait.scale}%)`, () => store.resize(portrait.id, portrait.scale + SCALE_STEP));
   iconButton(actions, 'replace', t('action.replace'), () =>

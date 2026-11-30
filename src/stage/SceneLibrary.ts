@@ -50,8 +50,11 @@ export class SceneLibrary {
 
   /** An image was renamed or moved: the scenes that show it follow. */
   renamePath(oldPath: string, newPath: string): void {
-    if (!this.scenes.some((scene) => scene.portraits.some((p) => p.path === oldPath))) return;
-    this.change(this.scenes.map((scene) => ({ ...scene, portraits: scene.portraits.map((p) => (p.path === oldPath ? { ...p, path: newPath } : p)) })));
+    // A picture or a character's note was renamed: the scenes follow either.
+    if (!this.scenes.some((scene) => scene.portraits.some((p) => p.path === oldPath || p.notePath === oldPath))) return;
+    const renamed = (p: SavedScene['portraits'][number]): SavedScene['portraits'][number] =>
+      p.path === oldPath ? { ...p, path: newPath } : p.notePath === oldPath ? { ...p, notePath: newPath } : p;
+    this.change(this.scenes.map((scene) => ({ ...scene, portraits: scene.portraits.map(renamed) })));
   }
 
   /** Gives every portrait of every scene the picture `pathFor` says (Atlas's copies their originals); saves only on a change. */

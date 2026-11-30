@@ -1,5 +1,5 @@
-import { isEmotion, NO_EFFECTS, type Emotion, type StageEffects } from './emotions';
-import { SLOT_COUNT, type ImagePrefs, type LayoutMode, type LiveState, type Portrait, type SavedScene, type ScenePortrait, type StageState, type Vitals } from './types';
+import type { StageEffects } from './effects';
+import { NO_LIVE, SLOT_COUNT, type ImagePrefs, type LayoutMode, type LiveState, type Portrait, type SavedScene, type ScenePortrait, type Showcase, type StageState, type Vitals } from './types';
 
 /** Visual novel order: outermost left first, then outermost right, working inwards. */
 const SIDES_FILL_ORDER: readonly number[] = [0, 5, 1, 4, 2, 3];
@@ -22,6 +22,8 @@ export interface NewPortrait {
   /** The Atlas token it comes from, when it does. */
   readonly assetId?: string | null;
   readonly source?: string | null;
+  /** The character's note, when known. */
+  readonly notePath?: string | null;
 }
 
 const clampScale = (scale: number): number => Math.min(MAX_SCALE, Math.max(MIN_SCALE, Math.round(scale)));
@@ -58,12 +60,11 @@ export function addPortrait(
     spotlight: false,
     benched: false,
     offsetPct: 0,
-    emotion: null,
     assetId: image.assetId ?? null,
     source: image.source ?? null,
+    notePath: image.notePath ?? null,
     showHp: true,
-    hp: null,
-    turn: false,
+    ...NO_LIVE,
   };
   return { state: { ...state, portraits: [...state.portraits, portrait] }, result: 'added' };
 }
@@ -117,28 +118,58 @@ export const setScale = (state: StageState, id: string, scale: number): StageSta
 export const setOffset = (state: StageState, id: string, offset: number): StageState =>
   update(state, id, (p) => ({ ...p, offsetPct: clampOffset(offset) }));
 
-export const setEmotion = (state: StageState, id: string, emotion: Emotion | null): StageState => update(state, id, (p) => ({ ...p, emotion }));
-
 export const setEffect = (state: StageState, effect: keyof StageEffects, on: boolean): StageState => ({ ...state, effects: { ...state.effects, [effect]: on } });
 
 export const replaceImage = (state: StageState, id: string, image: NewPortrait): StageState =>
-  update(state, id, (p) => ({ ...p, path: image.path, name: image.name, source: image.source ?? p.source, assetId: image.assetId ?? p.assetId }));
+  update(state, id, (p) => ({
+    ...p,
+    path: image.path,
+    name: image.name,
+    source: image.source ?? p.source,
+    assetId: image.assetId ?? p.assetId,
+    notePath: image.notePath ?? p.notePath,
+  }));
+
+/** Ties a portrait to its character's note, or unties it with null. */
+export const setNote = (state: StageState, id: string, notePath: string | null): StageState => update(state, id, (p) => ({ ...p, notePath }));
 
 export const setShowHp = (state: StageState, id: string, showHp: boolean): StageState => update(state, id, (p) => ({ ...p, showHp }));
 
 const sameVitals = (a: Vitals | null, b: Vitals | null): boolean => a === b || (a !== null && b !== null && a.current === b.current && a.max === b.max);
 
+const sameConditions = (a: LiveState['conditions'], b: LiveState['conditions']): boolean =>
+  a.length === b.length && a.every((c, i) => c.id === b[i]?.id && c.value === b[i]?.value && c.color === b[i]?.color && c.icon === b[i]?.icon);
+
+const sameLive = (p: Portrait, live: LiveState): boolean =>
+  p.tokenId === live.tokenId && p.turn === live.turn && sameVitals(p.hp, live.hp) && sameConditions(p.conditions, live.conditions);
+
 /** What the map tells now, by portrait id; the same stage when nothing changed, so listeners are not woken for nothing. */
 export function setLive(state: StageState, live: ReadonlyMap<string, LiveState>): StageState {
   let changed = false;
   const portraits = state.portraits.map((p) => {
-    const now = live.get(p.id) ?? { hp: null, turn: false };
-    if (sameVitals(p.hp, now.hp) && p.turn === now.turn) return p;
+    const now = live.get(p.id) ?? NO_LIVE;
+    if (sameLive(p, now)) return p;
     changed = true;
-    return { ...p, hp: now.hp, turn: now.turn };
+    return { ...p, tokenId: now.tokenId, hp: now.hp, turn: now.turn, conditions: now.conditions };
   });
   return changed ? { ...state, portraits } : state;
 }
+
+const sameShowcase = (a: Showcase | null, b: Showcase | null): boolean =>
+  a === b ||
+  (a !== null &&
+    b !== null &&
+    a.key === b.key &&
+    a.figures.length === b.figures.length &&
+    a.figures.every((f, i) => {
+      const g = b.figures[i];
+      return g !== undefined && f.tokenId === g.tokenId && f.path === g.path && f.name === g.name && f.flipped === g.flipped
+        && f.showHp === g.showHp && sameVitals(f.hp, g.hp) && sameConditions(f.conditions, g.conditions);
+    }));
+
+/** The turn portrait now; the same stage when it did not change. */
+export const setShowcase = (state: StageState, showcase: Showcase | null): StageState =>
+  sameShowcase(state.showcase, showcase) ? state : { ...state, showcase };
 
 /** The turn passed to `ids`: they take the spotlight (stepping back into the scene), everyone else loses it. */
 export function turnSpotlight(state: StageState, ids: ReadonlySet<string>): StageState {
@@ -196,21 +227,27 @@ export function readStage(value: unknown): StageState | null {
       spotlight: p.spotlight === true && p.benched !== true,
       benched: p.benched === true,
       offsetPct: clampOffset(typeof p.offsetPct === 'number' && Number.isFinite(p.offsetPct) ? p.offsetPct : 0),
-      emotion: isEmotion(p.emotion) ? p.emotion : null,
       assetId: typeof p.assetId === 'string' ? p.assetId : null,
       source: typeof p.source === 'string' ? p.source : null,
+      notePath: typeof p.notePath === 'string' ? p.notePath : null,
       showHp: p.showHp !== false,
-      hp: null,
-      turn: false,
+      ...NO_LIVE,
     });
   }
   const effects = (typeof raw.effects === 'object' && raw.effects !== null ? raw.effects : {}) as Record<string, unknown>;
-  return { portraits, visible: raw.visible !== false, effects: { ...NO_EFFECTS, cinema: effects.cinema === true, blur: effects.blur === true, rain: effects.rain === true } };
+  return {
+    portraits,
+    visible: raw.visible !== false,
+    effects: { cinema: effects.cinema === true, blur: effects.blur === true, rain: effects.rain === true, turnPortrait: effects.turnPortrait !== false },
+    showcase: null,
+  };
 }
 
 /** The stage as a scene keeps it. */
 export function sceneOf(state: StageState): ScenePortrait[] {
-  return [...state.portraits].sort((a, b) => a.slot - b.slot).map(({ id: _id, hp: _hp, turn: _turn, ...rest }) => rest);
+  return [...state.portraits]
+    .sort((a, b) => a.slot - b.slot)
+    .map(({ id: _id, tokenId: _token, hp: _hp, turn: _turn, conditions: _conditions, ...rest }) => rest);
 }
 
 /**
@@ -221,7 +258,7 @@ export function applyScene(state: StageState, scene: readonly ScenePortrait[], m
   const current = new Map(state.portraits.map((p) => [p.path, p]));
   const portraits = scene.map((p) => {
     const kept = current.get(p.path);
-    return { ...p, id: kept?.id ?? makeId(), hp: kept?.hp ?? null, turn: kept?.turn ?? false };
+    return { ...p, id: kept?.id ?? makeId(), tokenId: kept?.tokenId ?? null, hp: kept?.hp ?? null, turn: kept?.turn ?? false, conditions: kept?.conditions ?? [] };
   });
   return { ...state, portraits, visible: true };
 }

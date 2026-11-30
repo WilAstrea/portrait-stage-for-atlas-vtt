@@ -22,7 +22,7 @@ describe('finding an Atlas token picture', () => {
       'atlas-vtt/collections/eldorath/tokens/abc.json': JSON.stringify({ atlasRecord: { format: 1, id: 'abc', type: 'token', name: 'Irbis', imagePath: 'art/irbis.png' } }),
       'art/irbis.png': '',
     });
-    expect(await new AtlasAssetResolver(app).resolve('abc')).toEqual({ id: 'abc', path: 'art/irbis.png', name: 'Irbis', tags: [] });
+    expect(await new AtlasAssetResolver(app).resolve('abc')).toEqual({ id: 'abc', path: 'art/irbis.png', name: 'Irbis', tags: [], notePath: null });
   });
 
   it('finds a record under another name, then Atlas’s hidden index', async () => {
@@ -33,8 +33,8 @@ describe('finding an Atlas token picture', () => {
       'art/elf.png': '',
     });
     const resolver = new AtlasAssetResolver(app);
-    expect(await resolver.resolve('x1')).toEqual({ id: 'x1', path: 'art/frog.webp', name: 'Frog', tags: [] });
-    expect(await resolver.resolve('y2')).toEqual({ id: 'y2', path: 'art/elf.png', name: 'Elf', tags: [] });
+    expect(await resolver.resolve('x1')).toEqual({ id: 'x1', path: 'art/frog.webp', name: 'Frog', tags: [], notePath: null });
+    expect(await resolver.resolve('y2')).toEqual({ id: 'y2', path: 'art/elf.png', name: 'Elf', tags: [], notePath: null });
     expect(resolver.cached('y2')?.path).toBe('art/elf.png');
   });
 

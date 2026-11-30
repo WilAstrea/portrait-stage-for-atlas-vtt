@@ -6,15 +6,34 @@ interface Step {
   readonly title: Key;
   /** Short lines, one idea each. */
   readonly lines: readonly Key[];
+  /** The version that brought it: marked new for whoever saw the tour of an older one. */
+  readonly since?: string;
 }
 
+/** The version of the tour: whoever saw an older one sees it again, from what is new. */
+export const TOUR_VERSION = '0.6.0';
+
 const STEPS: readonly Step[] = [
-  { icon: 'drama', title: 'tour.1.title', lines: ['tour.1.a', 'tour.1.b'] },
+  { icon: 'drama', title: 'tour.1.title', lines: ['tour.1.a', 'tour.1.b', 'tour.1.c'] },
   { icon: 'eye', title: 'tour.2.title', lines: ['tour.2.a', 'tour.2.b', 'tour.2.c'] },
   { icon: 'sun', title: 'tour.3.title', lines: ['tour.3.a', 'tour.3.b', 'tour.3.c'] },
   { icon: 'layout-panel-left', title: 'tour.4.title', lines: ['tour.4.a', 'tour.4.b', 'tour.4.c'] },
-  { icon: 'lightbulb', title: 'tour.5.title', lines: ['tour.5.a', 'tour.5.b', 'tour.5.c'] },
+  { icon: 'activity', title: 'tour.5.title', lines: ['tour.5.a', 'tour.5.b', 'tour.5.c'], since: '0.6.0' },
+  { icon: 'swords', title: 'tour.6.title', lines: ['tour.6.a', 'tour.6.b', 'tour.6.c'], since: '0.6.0' },
+  { icon: 'file-text', title: 'tour.7.title', lines: ['tour.7.a', 'tour.7.b', 'tour.7.c'], since: '0.6.0' },
+  { icon: 'lightbulb', title: 'tour.8.title', lines: ['tour.8.a', 'tour.8.b', 'tour.8.c'] },
 ];
+
+/** Whether version `a` comes before `b` (dotted numbers). */
+function before(a: string, b: string): boolean {
+  const x = a.split('.').map(Number);
+  const y = b.split('.').map(Number);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    const d = (x[i] ?? 0) - (y[i] ?? 0);
+    if (d !== 0) return d < 0;
+  }
+  return false;
+}
 
 /**
  * A short tour of the stage, shown the first time the plugin starts and again from the settings or
@@ -25,8 +44,18 @@ export class TutorialModal extends Modal {
   /** Whether the last step's button asked for the panel. */
   private openPanel = false;
 
-  constructor(app: App, private readonly onDone: (openPanel: boolean) => void) {
+  /**
+   * @param seen the version of the tour last seen, '' for none: steps added since are marked new, and the
+   * tour opens on the first of them.
+   */
+  constructor(app: App, private readonly seen: string, private readonly onDone: (openPanel: boolean) => void) {
     super(app);
+    const first = seen ? STEPS.findIndex((step) => this.isNew(step)) : -1;
+    if (first > 0) this.step = first;
+  }
+
+  private isNew(step: Step): boolean {
+    return this.seen !== '' && step.since !== undefined && before(this.seen, step.since);
   }
 
   onOpen(): void {
@@ -57,7 +86,8 @@ export class TutorialModal extends Modal {
     const body = el.createDiv({ cls: 'aps-tour-step' });
     const icon = body.createDiv({ cls: 'aps-tour-icon' });
     setIcon(icon, step.icon);
-    body.createEl('h3', { text: t(step.title) });
+    const title = body.createEl('h3', { text: t(step.title) });
+    if (this.isNew(step)) title.createSpan({ cls: 'aps-tour-new', text: t('tour.new') });
     const list = body.createEl('ul');
     for (const line of step.lines) list.createEl('li', { text: t(line) });
 

@@ -1,4 +1,5 @@
-import type { Emotion, StageEffects } from './emotions';
+import type { LiveCondition } from './conditions';
+import { NO_EFFECTS, type StageEffects } from './effects';
 
 /** How many portraits the stage holds at once. */
 export const SLOT_COUNT = 6;
@@ -20,17 +21,21 @@ export interface Portrait {
   readonly benched: boolean;
   /** Moved by hand from its place, percent of the stage's width (negative: to the left). */
   readonly offsetPct: number;
-  /** The emotion it shows (a tint, a glow, a way of moving), or none. */
-  readonly emotion: Emotion | null;
   /** The Atlas token it came from (its library id and Atlas's copy of its picture), to find it on the map. */
   readonly assetId: string | null;
   readonly source: string | null;
-  /** Whether its health bar may show over it while its token is in a fight. */
+  /** The character's note: the hub that ties portrait, token, statblock and turn together. */
+  readonly notePath: string | null;
+  /** Whether its health bar may show while its token is in a fight. */
   readonly showHp: boolean;
-  /** Its token's health on the map now; never saved. */
+  /** Its token on the map players are shown, found anew whenever the map changes; never saved. */
+  readonly tokenId: string | null;
+  /** Its token's health on that map now; never saved. */
   readonly hp: Vitals | null;
   /** Its token holds the turn of the fight now; never saved. */
   readonly turn: boolean;
+  /** Its token's conditions now; never saved. */
+  readonly conditions: readonly LiveCondition[];
 }
 
 export interface Vitals {
@@ -38,10 +43,31 @@ export interface Vitals {
   readonly max: number;
 }
 
-/** What the map tells about a portrait now: its token's health and whether it holds the turn. */
+/** What the map tells about a portrait now: its token, its health and conditions, whether it holds the turn. */
 export interface LiveState {
+  readonly tokenId: string | null;
   readonly hp: Vitals | null;
   readonly turn: boolean;
+  readonly conditions: readonly LiveCondition[];
+}
+
+export const NO_LIVE: LiveState = { tokenId: null, hp: null, turn: false, conditions: [] };
+
+/** Whoever holds the turn of a fight, as the turn portrait shows them: their art, health and conditions. */
+export interface ShowcaseFigure {
+  readonly tokenId: string;
+  readonly path: string;
+  readonly name: string;
+  readonly flipped: boolean;
+  readonly hp: Vitals | null;
+  readonly showHp: boolean;
+  readonly conditions: readonly LiveCondition[];
+}
+
+/** The turn portrait of a running fight; `key` tells one turn from the next. Never saved. */
+export interface Showcase {
+  readonly key: string;
+  readonly figures: readonly ShowcaseFigure[];
 }
 
 /** What players see: the portraits and whether the stage is shown at all. */
@@ -50,6 +76,8 @@ export interface StageState {
   /** False hides the portraits without forgetting who is on stage; the effects stay. */
   readonly visible: boolean;
   readonly effects: StageEffects;
+  /** While a fight runs and the turn portrait is on: who holds the turn. Never saved. */
+  readonly showcase: Showcase | null;
 }
 
 /** Remembered for an image across showings: how big it stands and which way it looks. */
@@ -89,6 +117,12 @@ export interface StageLook {
   spotlightCinema: boolean;
   /** When a portrait's health bar shows: during its turn, always (in a fight), or never. */
   hpMode: 'turn' | 'always' | 'never';
+  /** The side the turn portrait stands on. */
+  showcaseSide: 'left' | 'right';
+  /** The turn portrait's height, percent of the frame between the film bars. */
+  showcaseHeightPct: number;
+  /** Whose turn shows a turn portrait: everyone with art, or the players' side alone. */
+  showcaseWho: 'all' | 'players';
 }
 
 export const DEFAULT_LOOK: StageLook = {
@@ -106,10 +140,13 @@ export const DEFAULT_LOOK: StageLook = {
   blurPx: 6,
   spotlightCinema: true,
   hpMode: 'turn',
+  showcaseSide: 'left',
+  showcaseHeightPct: 100,
+  showcaseWho: 'all',
 };
 
 /** A portrait as a saved scene keeps it: everything but the id of its showing and what the map tells now. */
-export type ScenePortrait = Omit<Portrait, 'id' | 'hp' | 'turn'>;
+export type ScenePortrait = Omit<Portrait, 'id' | 'tokenId' | 'hp' | 'turn' | 'conditions'>;
 
 /** A stage arrangement saved to come back to: who stands where, and how. */
 export interface SavedScene {
@@ -118,4 +155,4 @@ export interface SavedScene {
   readonly portraits: readonly ScenePortrait[];
 }
 
-export const EMPTY_STAGE: StageState = { portraits: [], visible: true, effects: { cinema: false, blur: false, rain: false } };
+export const EMPTY_STAGE: StageState = { portraits: [], visible: true, effects: NO_EFFECTS, showcase: null };

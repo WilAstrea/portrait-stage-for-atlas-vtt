@@ -1,70 +1,148 @@
 # Portrait Stage for Atlas VTT
 
-Extensión comunitaria para [Atlas VTT](https://github.com/atlas-vtt/atlas-vtt): muestra hasta seis retratos de cuerpo entero sobre la ventana de jugadores de Atlas, al estilo novela visual, con foco y transiciones. No la ha hecho ni la respalda Atlas VTT.
+*[Español](README.es.md)*
 
-## Instalación manual
+Visual novel portraits for [Atlas VTT](https://community.obsidian.md/plugins/atlas-vtt). Up to six full-body portraits stand over the Atlas player view, with spotlight, transitions and saved scenes. The game system's conditions show on them with their own effects, and in a fight the turn holder steps forward with a health bar the GM can change.
 
-1. Copia `main.js`, `manifest.json` y `styles.css` en `<tu vault>/.obsidian/plugins/atlas-portrait-stage/`.
-2. Reinicia Obsidian y activa **Portrait Stage for Atlas VTT** en Ajustes → Plugins de la comunidad.
+Portrait Stage for Atlas VTT is a community extension. It is not made, endorsed or supported by Atlas VTT or Atlas Online.
 
-Requiere Obsidian 1.8.7 o posterior, en escritorio, y Atlas VTT activado.
+## Install
 
-## Uso
+1. Settings → Community plugins → Browse: install and enable **Atlas VTT**, then **Portrait Stage for Atlas VTT**.
+2. By hand: download `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/WilAstrea/atlas-portrait-stage/releases/latest) into `<vault>/.obsidian/plugins/atlas-portrait-stage/`, reload Obsidian and enable the plugin.
 
-La primera vez que se activa aparece un tutorial de cinco pasos. Puedes volver a verlo con el comando *Ver el tutorial* o desde Ajustes → Portrait Stage for Atlas VTT → Tutorial.
+Requires Obsidian 1.13 or later, on desktop, with Atlas VTT enabled. The plugin makes no network requests. Everything happens inside Obsidian.
 
-- **Desde Atlas:** en el gestor de recursos, pasa el ratón sobre un token (pestañas Tokens y Personajes) y pulsa el ojo de la esquina superior derecha. Vuelve a pulsarlo para retirarlo. El ojo queda resaltado mientras el token está en escena.
-- **Desde Obsidian:** clic derecho sobre cualquier imagen → *Mostrar en el escenario de retratos*, o *Cambiar imagen* para dársela a un retrato que ya está en escena (por ejemplo, otra expresión).
-- **Panel del escenario**: botón de las máscaras en la barra de herramientas del mapa de Atlas (junto a los de otros plugins). Se abre sobre el mapa, encima de la barra, y se cierra con la X, con Escape o con el mismo botón. Si no hay ningún mapa abierto, el icono de la barra lateral de Obsidian lo abre en la barra lateral (también con el comando *Abrir el panel del escenario en la barra lateral*).
-  - **Escenario en pequeño**, con la forma de la ventana de jugadores: arrastra un retrato a los lados para colocarlo a mano y evitar que se tape con otro. Las flechas lo ajustan (Mayús: pasos más grandes) y Alt + clic lo devuelve a su sitio. El cambio llega a los jugadores al soltar.
-  - Debajo, las seis posiciones de izquierda a derecha, tal y como las ven los jugadores.
-  - Clic en un retrato (en el escenario en pequeño o en su tarjeta): le da el foco y oscurece al resto. Mayús + clic: lo añade al foco, para tener a varios a la vez.
-  - Casilla **En escena**: desmárcala y el retrato se queda en blanco y negro y un poco más abajo, fuera de escena pero listo para volver. Darle el foco también lo devuelve a escena.
-  - Flechas: cambiar de posición; voltear; − / +: tamaño (se recuerda por imagen); cambiar imagen; volver a su sitio (si lo has movido a mano); quitar.
-  - Arrastra un retrato a otra posición para moverlo. Suelta una imagen del explorador en una posición libre para colocarla allí, o sobre un retrato para cambiarle la imagen.
-  - Arriba: añadir imagen, quitar el foco y ocultar/mostrar el escenario sin vaciarlo; y los botones **Protagonistas**, **Todos fuera de escena** / **Todos de vuelta a escena** y **Retirar a todos**.
-- **Protagonistas:** en el gestor de recursos de Atlas, pon la etiqueta `Protagonista` a los tokens del grupo (el nombre se cambia en ajustes). El botón *Protagonistas* los saca a todos a escena, a la izquierda, y devuelve a escena a quien estuviera fuera. Un protagonista enviado con el ojo también se coloca a la izquierda.
-- **Escenas guardadas:** *Guardar escena* recuerda quién está en cada posición, volteado o no, su tamaño, quién tiene el foco y quién está fuera de escena. Pulsa una escena para cargarla: quien ya estaba camina a su nueva posición, quien sobra sale y quien falta entra. Junto a cada escena: guardar en ella lo que hay ahora, renombrar y borrar. Las escenas se guardan en los datos del plugin.
-- **Comandos con atajo:** *Foco al retrato 1…6*, *Quitar el foco*, *Mostrar u ocultar el escenario*, *Vaciar el escenario*, *Sacar a escena a los protagonistas*, *Todos fuera de escena, o de vuelta*, *Guardar el escenario como escena* y *Cargar una escena guardada*.
+A short tour opens the first time. You can open it again with the **Show tutorial** command or from the plugin's settings. The interface is in English and Spanish, following Obsidian's language.
 
-**Emociones** (botón de la cara en cada retrato): alegría, tristeza, ira, miedo, amor, herida y cansancio. Cada una tiñe la imagen, le da un brillo y una forma de moverse (saltitos, temblor, latido, balanceo…). Se guardan con las escenas.
+## Bring characters on stage
 
-**Combate:** con *Seguir la iniciativa de Atlas* (activado por defecto), cuando pasa el turno en el combate del mapa que ven los jugadores, el retrato de quien lo tiene recibe el foco. Si el turno es de alguien sin retrato, nadie se queda con el foco, y al terminar el combate se quita. Sobre el retrato aparece una barra de vida con los PG actuales del token, leídos en directo de Atlas: los cambias en el token con − y + y la barra se actualiza (verde, ámbar por debajo de la mitad y roja por debajo de un cuarto). En los ajustes eliges cuándo se ve (durante su turno, siempre en combate o nunca) y si quien tiene el turno sale a escena aunque no esté. En el panel, la pastilla de PG de cada retrato oculta o muestra su barra. El enlace retrato–token se hace por el token de la biblioteca de Atlas, por su imagen o por el nombre.
+- **From Atlas:** in the asset manager, hover a token (Tokens or Characters tab) and press the eye in its top-right corner. Press it again to take the token off.
+- **From Obsidian:** right-click any image and choose *Show on portrait stage*. Use *Change image* to give it to a portrait already on stage, for example another expression.
+- **Protagonists:** tag the party's tokens `Protagonist` in the asset manager. You can change the tag name in the settings. The *Protagonists* button brings them all on at once, on the left.
+- Use transparent PNGs for the best result. Portraits show only in the player window, never on the GM's map.
 
-**Efectos** (fila *Efectos* del panel y comandos): *Cine* (bandas negras; también aparecen solas mientras alguien tiene el foco, desactivable en los ajustes), *Lluvia* (lluvia leve por delante de los personajes), *Desenfocar mapa* (el mapa se desenfoca detrás de los retratos), *Sacudida* (tiembla toda la ventana de jugadores) y *Destello* (blanco, rojo, dorado o fundido a negro). Mientras hay retratos en escena, una viñeta oscurece los bordes de la ventana; su intensidad se ajusta en los ajustes (0 la quita).
+## The stage panel
 
-**Sonidos** (ajustes): un archivo de audio del vault para cuando entra o sale un retrato, cambia el foco o la emoción, o hay sacudida o destello, y el volumen. Suenan en este ordenador.
+Open the panel with the masks button on the Atlas map toolbar. When no map is open, use the ribbon icon or the command to open it in the sidebar.
 
-**Calidad de imagen:** Atlas guarda cada token como una copia de 400×400 px, que se ve borrosa en el escenario. Al pulsar el ojo, el plugin busca en el vault (fuera de la carpeta `atlas-vtt`) la imagen más grande con el nombre del token y muestra esa. También acepta nombres parciales («Kaelen» encuentra «Kaelen - cuerpo entero.png»), y los retratos y escenas que aún muestran la copia se cambian solos al original en cuanto aparece. Si no encuentra ninguno, o la imagen mide menos de 700 px de alto, la tarjeta del retrato muestra *Baja resolución · N px*: púlsalo para elegir el original, que queda asociado al token. Se puede desactivar en los ajustes.
+**Arranging the stage**
+- A miniature of the player window sits at the top. Drag a portrait sideways to place it by hand.
+- Below it are the six positions, left to right as players see them. Position 1 stands in front.
 
-**Gestor de recursos:** el botón *Gestor de recursos de Atlas* del panel lo abre (en la pestaña Tokens) o lo cierra.
+**Spotlight**
+- Click a portrait to give it the spotlight. It steps forward, the others dim and film bars appear.
+- Shift-click to share the spotlight with more than one portrait.
+- Untick **In scene** to leave someone in black and white, a little lower, ready to come back.
 
-**Orden y proporciones:** la posición 1 queda delante de la 2, la 2 delante de la 3, y así sucesivamente. Por defecto, quien tiene el foco pasa al frente; se puede desactivar en los ajustes. Cada retrato mantiene siempre las proporciones de su imagen, aunque se superponga a otros o la ventana sea estrecha.
+**Under each portrait:** move, flip, conditions, character note, size, change image, remove.
 
-El escenario se guarda: al reabrir la ventana de jugadores o Obsidian, los retratos siguen ahí.
+**Scenes:** *Save scene* remembers who stands where and how. Load a scene with one click.
 
-## Ajustes
+**Effects:**
+- Cinema bars
+- Light rain
+- Map blur
+- Shake
+- Flashes (white, red, gold, fade to black)
+- Turn portrait
 
-Distribución (a los lados o repartidos), altura de los retratos, si el foco pasa al frente, viñeta, desenfoque, originales en alta calidad, sonidos, descenso fuera de escena, etiqueta de protagonista, distancia al borde inferior y a los laterales, separación, brillo fuera del foco, tipo de entrada (deslizar, fundido, subir), duración de las animaciones y el botón del ojo.
+## Conditions
 
-## Cómo se integra con Atlas
+The pulse button lists the conditions of the game system of the map's collection or campaign, as Atlas defines them, so they follow 5e, Daggerheart or any other system.
 
-Atlas no ofrece una API para esto, así que la extensión:
+- **Ticking a condition** writes it on the token through Atlas's own action, so Atlas's undo takes it back. A condition set in Atlas reaches the portrait too.
+- **Badges:** each condition shows as a badge over the head, with Atlas's colour and icon.
+- **Effects on the picture:** the main condition shows on the portrait:
+  - Petrified turns it grey and still.
+  - Paralyzed freezes it with frost.
+  - Poisoned tints it green, with bubbles.
+  - Charmed sends up hearts.
+  - Stunned spins stars around the head.
+  - Unconscious makes it lean, with a trail of Zs.
+  - Invisible makes it translucent.
+- **Choosing the effect:** the plugin goes by Atlas's icon first, which is shared across systems, and then by the condition's name in English or Spanish. An unknown condition glows in its own colour.
 
-- busca la ventana de jugadores de Atlas (vista `atlas-vtt-local-player`, clase `atlas-player-window`) y coloca el escenario al fondo de su capa `.atlas-player-overlays`: por encima del mapa y por debajo de los widgets, la iniciativa, los dados y las imágenes que muestra Atlas. Si Atlas reconstruye esa capa, el escenario se vuelve a colocar solo;
-- añade su botón al principio de la zona final de la barra de herramientas de cada mapa (`.atlas-main-toolbar > .atlas-toolbar-end`), con el marcado de los botones de Atlas, igual que hace Tabletop for Atlas VTT; si Atlas redibuja la barra, el botón vuelve;
-- añade el ojo junto a las tarjetas `.atlas-asset-card[data-type="tokens"]` del gestor de recursos y obtiene la imagen leyendo el registro del token en `atlas-vtt/collections/<colección>/tokens/<id>.json`, o el índice de Atlas si no lo encuentra.
+A portrait shows conditions only when its token is on the map players are shown.
 
-Si una actualización de Atlas cambia esos nombres, la extensión deja de ver la ventana o las tarjetas, pero no rompe nada.
+## Fights
 
-**Atlas Online:** los jugadores online no ven el escenario. El cliente web de Atlas Online no forma parte del código abierto de Atlas y no acepta contenido de otros plugins; para eso hace falta que Atlas añada una forma oficial de hacerlo.
+- **Turn spotlight:** when Atlas's initiative moves on, the turn holder's portrait takes the spotlight.
+- **Turn portrait:** the turn holder stands large between the film bars, on the left or right, with a soft glow.
+  - It uses the portrait's art, then the character note's art, then the token's original image.
+  - Switch it off in the panel's Effects row when the screen is needed for the map.
+  - In the settings, you can limit it to the players' side.
+- **Health bar:** a health bar sits under the portrait, with the token's hit points read live from Atlas.
+- **Fight section:** the panel lists the combatants in initiative order. Type an amount and press *Damage* or *Heal*. Enter deals damage, and Shift+Enter heals.
+- **Blows and healing:** any change of hit points, from the panel or from Atlas, plays on the portrait.
+  - Damage: a red flash on its silhouette, a jolt and the number.
+  - Healing: a green glow with sparks.
 
-## Desarrollo
+## One sheet per character
+
+The character's note in Obsidian ties the portrait, the token and its turn together.
+
+- **Link a note:** each portrait's note button links it to a note. You can open or unlink the note from the same button.
+- **Finding the token:** with a note linked, the portrait finds its token through the token's *Note* or *Statblock* field in Atlas, even when the picture or the name differ.
+- **Choosing the art:** the note's `retrato` frontmatter field names the full-size art, for example `retrato: "[[Kaelen full body.png]]"`. You can rename this field in the settings.
+  - Without it, the plugin uses `portrait`, `image`, `token` or `token-image`, and then the first image embedded in the note.
+  - The stage, the asset manager's eye and the turn portrait all use this art.
+- **Filling the field:** linking a note that has no `retrato` field fills it in with the portrait's art. This is the only time the plugin writes to your notes.
+
+## Image quality
+
+Atlas keeps tokens as 400 × 400 px copies, which look blurry at full height.
+
+- **Original images:** without a linked note, the plugin looks in your vault, outside the `atlas-vtt` folder, for the largest image with the token's name.
+- **Choosing by hand:** when it finds none, the portrait shows *Low resolution*. Press it to choose the image.
+
+## Settings
+
+| Area | What you can set |
+| --- | --- |
+| Layout | Sides or spread, height, margins, spacing |
+| Spotlight | Dimming, whether it brings the portrait forward, cinema with spotlight |
+| Look | Entrance style and duration, out-of-scene drop, vignette, blur |
+| Linking | Protagonist tag, `retrato` field name, the eye button |
+| Fights | Turn portrait side, height and who gets it; when the health bar shows |
+| Sounds | One sound per event, with volume |
+
+All settings appear in Obsidian's settings search.
+
+## How it works with Atlas
+
+Atlas has no public API for this, so the plugin:
+
+- places the stage at the bottom of the overlay layer of Atlas's player window, above the map and below Atlas's own widgets;
+- adds its button to each map's toolbar and the eye to the asset manager's token cards;
+- reads tokens, conditions, hit points and initiative from the map view's state, and writes conditions and hit points through the same actions Atlas's own controls use;
+- reads condition definitions from `collection.json` or `campaign.json`.
+
+If an Atlas update renames those parts, the plugin stops finding them but breaks nothing.
+
+**Atlas Online:** online players do not see the stage. Atlas Online's web client is not part of Atlas's open source code and has no way for other plugins to add content.
+
+## Development
 
 ```bash
 npm install
-npm run build   # tsc + esbuild → main.js
+npm run build   # type-check and bundle into main.js
 npm test        # vitest
+npm run lint    # Obsidian's review rules (eslint-plugin-obsidianmd)
 ```
 
-`tests/visual/` contiene páginas de prueba que imitan la ventana de jugadores y el gestor de recursos de Atlas para comprobar el renderizado en Chrome sin necesidad de Obsidian.
+`tests/visual/` holds pages that imitate Atlas's player window and asset manager, so the stage can be checked in a browser without Obsidian.
+
+To release a new version:
+
+1. Raise `version` in `manifest.json` and `package.json`.
+2. Add the version to `versions.json`.
+3. Commit, then push a tag with the exact number (`git tag 0.6.2 && git push origin 0.6.2`).
+
+The GitHub workflow builds the plugin and publishes the release with `main.js`, `manifest.json` and `styles.css`.
+
+## License and credits
+
+MIT, see [LICENSE](LICENSE).
+
+The condition icons come from [game-icons.net](https://game-icons.net), the same set Atlas VTT uses, under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), by Lorc, Delapouite and contributors.
