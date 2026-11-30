@@ -2,6 +2,8 @@
 
 Extensión comunitaria para [Atlas VTT](https://community.obsidian.md/plugins/atlas-vtt): muestra hasta seis retratos de cuerpo entero sobre la ventana de jugadores de Atlas, al estilo novela visual, con foco, estados del sistema de juego y retrato de turno con vida en combate. No la ha hecho, respaldado ni la mantiene Atlas VTT ni Atlas Online.
 
+![Tres retratos sobre un mapa de Atlas, uno con el foco entre bandas de cine](https://raw.githubusercontent.com/WilAstrea/portrait-stage-for-atlas-vtt/main/docs/stage-spotlight.jpg)
+
 *[English](README.md)*
 
 ## Instalación
@@ -12,6 +14,10 @@ Extensión comunitaria para [Atlas VTT](https://community.obsidian.md/plugins/at
 Requiere Obsidian 1.13 o posterior, en escritorio, y Atlas VTT activado. No hace peticiones de red: todo ocurre dentro de Obsidian.
 
 ## Uso
+
+| Fuera de escena | Mapa desenfocado | Lluvia | Panel |
+| --- | --- | --- | --- |
+| ![Todos fuera de escena](https://raw.githubusercontent.com/WilAstrea/portrait-stage-for-atlas-vtt/main/docs/stage-out-of-scene.jpg) | ![Mapa desenfocado](https://raw.githubusercontent.com/WilAstrea/portrait-stage-for-atlas-vtt/main/docs/stage-blur.jpg) | ![Lluvia](https://raw.githubusercontent.com/WilAstrea/portrait-stage-for-atlas-vtt/main/docs/stage-rain.jpg) | <img src="https://raw.githubusercontent.com/WilAstrea/portrait-stage-for-atlas-vtt/main/docs/panel.png" alt="Panel del escenario" width="200"> |
 
 La primera vez que se activa aparece un tutorial de ocho pasos. Tras actualizar a una versión con funciones nuevas vuelve a aparecer, abierto en la primera novedad (marcada como *Nuevo*). Puedes volver a verlo con el comando *Ver el tutorial* o desde Ajustes → Portrait Stage for Atlas VTT → Tutorial.
 

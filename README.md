@@ -6,6 +6,8 @@ Visual novel portraits for [Atlas VTT](https://community.obsidian.md/plugins/atl
 
 Portrait Stage for Atlas VTT is a community extension. It is not made, endorsed or supported by Atlas VTT or Atlas Online.
 
+![Three portraits over an Atlas map, one in the spotlight between film bars](https://raw.githubusercontent.com/WilAstrea/portrait-stage-for-atlas-vtt/main/docs/stage-spotlight.jpg)
+
 ## Install
 
 1. Settings → Community plugins → Browse: install and enable **Atlas VTT**, then **Portrait Stage for Atlas VTT**.
@@ -24,7 +26,11 @@ A short tour opens the first time. You can open it again with the **Show tutoria
 
 ## The stage panel
 
-Open the panel with the masks button on the Atlas map toolbar. When no map is open, use the ribbon icon or the command to open it in the sidebar.
+Open the panel with the masks button on the Atlas map toolbar.
+
+![The masks button in the Atlas map toolbar](https://raw.githubusercontent.com/WilAstrea/portrait-stage-for-atlas-vtt/main/docs/toolbar.png)
+
+When no map is open, use the ribbon icon or the command to open it in the sidebar.
 
 **Arranging the stage**
 - A miniature of the player window sits at the top. Drag a portrait sideways to place it by hand.
@@ -37,6 +43,8 @@ Open the panel with the masks button on the Atlas map toolbar. When no map is op
 
 **Under each portrait:** move, flip, conditions, character note, size, change image, remove.
 
+<img src="https://raw.githubusercontent.com/WilAstrea/portrait-stage-for-atlas-vtt/main/docs/panel.png" alt="The stage panel inside Atlas" width="320">
+
 **Scenes:** *Save scene* remembers who stands where and how. Load a scene with one click.
 
 **Effects:**
@@ -46,6 +54,10 @@ Open the panel with the masks button on the Atlas map toolbar. When no map is op
 - Shake
 - Flashes (white, red, gold, fade to black)
 - Turn portrait
+
+| Out of scene | Map blur | Rain |
+| --- | --- | --- |
+| ![Everyone out of the scene, in black and white](https://raw.githubusercontent.com/WilAstrea/portrait-stage-for-atlas-vtt/main/docs/stage-out-of-scene.jpg) | ![The map blurred behind the portraits](https://raw.githubusercontent.com/WilAstrea/portrait-stage-for-atlas-vtt/main/docs/stage-blur.jpg) | ![Light rain over the portraits](https://raw.githubusercontent.com/WilAstrea/portrait-stage-for-atlas-vtt/main/docs/stage-rain.jpg) |
 
 ## Conditions
 
