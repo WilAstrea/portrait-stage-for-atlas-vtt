@@ -92,19 +92,13 @@ export class AssetManagerEyes {
   }
 
   private addButton(cell: HTMLElement): HTMLButtonElement {
-    const doc = cell.ownerDocument;
-    const host = doc.createElement('div');
-    host.className = HOST;
-    const button = host.appendChild(doc.createElement('button'));
-    button.className = `${BUTTON} clickable-icon`;
-    button.type = 'button';
+    const button = cell.createDiv({ cls: HOST }).createEl('button', { cls: `${BUTTON} clickable-icon`, attr: { type: 'button' } });
     for (const type of SWALLOWED) button.addEventListener(type, (event) => event.stopPropagation());
     button.addEventListener('click', (event) => {
       event.preventDefault();
       event.stopPropagation();
       void this.press(cell, button);
     });
-    cell.appendChild(host);
     return button;
   }
 

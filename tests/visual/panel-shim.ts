@@ -20,3 +20,4 @@ export class FuzzySuggestModal extends Modal { setPlaceholder() {} }
 export class SuggestModal extends Modal {}
 export class Setting {}
 export class Menu { items: any[] = []; addItem(cb: any) { const it: any = { setTitle: () => it, setIcon: () => it, setChecked: () => it, setDisabled: () => it, setSection: () => it, onClick: (f: any) => { it.f = f; return it; } }; cb(it); this.items.push(it); return this; } addSeparator() { return this; } showAtMouseEvent() { (window as any).lastMenu = this; } }
+export function getLanguage(): string { return 'es'; }

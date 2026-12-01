@@ -68,7 +68,7 @@ export class FigureView {
   private path: string;
   private conditionsKey = '';
 
-  constructor(private readonly doc: Document, className: string, path: string, private readonly resolveUrl: ResolveUrl, private readonly duration: () => number) {
+  constructor(className: string, path: string, private readonly resolveUrl: ResolveUrl, private readonly duration: () => number) {
     this.root = this.div(className);
     this.light = this.root.appendChild(this.div('aps-light'));
     this.motion = this.light.appendChild(this.div('aps-motion'));
@@ -171,9 +171,7 @@ export class FigureView {
   }
 
   private particle(look: ParticleLook, i: number, salt: number): HTMLElement {
-    const el = this.doc.createElement('span');
-    el.className = `aps-particle is-${look.mode}`;
-    el.textContent = look.glyph;
+    const el = createSpan({ cls: `aps-particle is-${look.mode}`, text: look.glyph });
     const s = el.style;
     s.setProperty('--aps-particle-color', look.color);
     s.setProperty('--aps-life', `${look.life}s`);
@@ -191,33 +189,22 @@ export class FigureView {
     badge.style.setProperty('--aps-badge-color', condition.color);
     badge.setAttribute('aria-label', condition.name);
     if (condition.icon) {
-      const svg = this.doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      svg.setAttribute('viewBox', CONDITION_ICON_VIEW_BOX);
-      svg.setAttribute('fill', 'currentColor');
-      const path = svg.appendChild(this.doc.createElementNS('http://www.w3.org/2000/svg', 'path'));
-      path.setAttribute('d', CONDITION_ICON_PATHS[condition.icon]);
-      badge.appendChild(svg);
+      badge
+        .createSvg('svg', { attr: { viewBox: CONDITION_ICON_VIEW_BOX, fill: 'currentColor' } })
+        .createSvg('path', { attr: { d: CONDITION_ICON_PATHS[condition.icon] } });
     } else {
       badge.textContent = condition.name.charAt(0).toUpperCase();
     }
-    if (condition.value !== undefined) badge.appendChild(this.div('aps-badge-value')).textContent = String(condition.value);
+    if (condition.value !== undefined) badge.createDiv({ cls: 'aps-badge-value', text: String(condition.value) });
     return badge;
   }
 
   private div(className: string): HTMLDivElement {
-    const el = this.doc.createElement('div');
-    el.className = className;
-    return el;
+    return createDiv({ cls: className });
   }
 
   private makeImage(path: string): HTMLImageElement {
-    const image = this.doc.createElement('img');
-    image.className = 'aps-image';
-    image.alt = '';
-    image.draggable = false;
-    image.decoding = 'async';
-    image.src = this.resolveUrl(path) ?? '';
-    return image;
+    return createEl('img', { cls: 'aps-image', attr: { alt: '', draggable: 'false', decoding: 'async', src: this.resolveUrl(path) ?? '' } });
   }
 
   /** The box takes the picture's proportions. */

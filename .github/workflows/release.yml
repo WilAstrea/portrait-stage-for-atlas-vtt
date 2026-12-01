@@ -1,8 +1,9 @@
 name: Release
 
 # Publish a release on GitHub (Releases → Draft a new release) with a new tag named exactly
-# as the manifest version, no "v" (for example 0.6.2). This workflow then checks, builds and
-# attaches the three files Obsidian installs: main.js, manifest.json and styles.css.
+# as the manifest version, no "v" (for example 0.6.2). This workflow then checks and builds
+# the plugin, attests the build, names the release after its version, fills empty notes from
+# CHANGELOG.md, and attaches the three files Obsidian installs.
 on:
   release:
     types: [published]
@@ -14,12 +15,15 @@ on:
 
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 
 jobs:
   release:
     runs-on: ubuntu-latest
     env:
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -38,7 +42,20 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            main.js
+            manifest.json
+            styles.css
+      - name: Name the release after its version and fill empty notes
+        run: |
+          title=$(gh release view "$TAG" --json name --jq .name)
+          case "$title" in *"$TAG"*) ;; *) gh release edit "$TAG" --title "$TAG${title:+ — $title}" ;; esac
+          body=$(gh release view "$TAG" --json body --jq .body)
+          if [ -z "$body" ]; then
+            awk -v tag="$TAG" '$0 == "## " tag {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md
+            [ -s notes.md ] && gh release edit "$TAG" --notes-file notes.md
+          fi
       - name: Attach the plugin files
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh release upload "$TAG" main.js manifest.json styles.css --clobber

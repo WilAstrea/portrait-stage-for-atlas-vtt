@@ -1,3 +1,4 @@
+import './dom-helpers';
 import { AtlasToolbar } from '../../src/atlas/AtlasToolbar';
 import { StageStore } from '../../src/stage/StageStore';
 import { SceneLibrary } from '../../src/stage/SceneLibrary';

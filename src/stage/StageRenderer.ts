@@ -3,7 +3,6 @@ import { FigureView, type ResolveUrl } from './FigureView';
 import { anySpotlight, placePortraits, type Placement } from './layout';
 import { RAIN_FAR, RAIN_NEAR } from './rain';
 import { ShowcaseView } from './ShowcaseView';
-import { ensureStageStyle } from './stageCss';
 import type { EntranceStyle, Portrait, StageLook, StageState } from './types';
 
 export type { ResolveUrl } from './FigureView';
@@ -43,11 +42,10 @@ export class StageRenderer {
 
   constructor(private readonly host: HTMLElement, look: StageLook, private readonly resolveUrl: ResolveUrl) {
     this.doc = host.ownerDocument;
-    ensureStageStyle(this.doc);
     this.stage = this.div('aps-stage');
     this.stage.append(this.div('aps-backdrop'), this.div('aps-vignette'));
     this.cast = this.stage.appendChild(this.div('aps-cast'));
-    this.showcase = new ShowcaseView(this.doc, this.stage, resolveUrl, () => this.duration(), () => this.reducedMotion());
+    this.showcase = new ShowcaseView(this.stage, resolveUrl, () => this.duration(), () => this.reducedMotion());
     const rain = this.stage.appendChild(this.div('aps-rain'));
     rain.append(this.div('aps-rain-far'), this.div('aps-rain-near'));
     this.stage.style.setProperty('--aps-rain-far', RAIN_FAR);
@@ -140,9 +138,7 @@ export class StageRenderer {
   }
 
   private div(className: string): HTMLDivElement {
-    const el = this.doc.createElement('div');
-    el.className = className;
-    return el;
+    return createDiv({ cls: className });
   }
 
   private applyLook(): void {
@@ -165,7 +161,7 @@ export class StageRenderer {
   }
 
   private enter(portrait: Portrait, placement: Placement): void {
-    const view = new FigureView(this.doc, 'aps-portrait', portrait.path, this.resolveUrl, () => this.duration());
+    const view = new FigureView('aps-portrait', portrait.path, this.resolveUrl, () => this.duration());
     view.root.dataset.id = portrait.id;
     const shown: Shown = { view, tokenId: portrait.tokenId };
     this.shown.set(portrait.id, shown);

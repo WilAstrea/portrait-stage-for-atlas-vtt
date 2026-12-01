@@ -102,30 +102,22 @@ export class AtlasToolbar {
   private ensure(entry: Watched): void {
     const end = entry.root.querySelector<HTMLElement>(TOOLBAR_END);
     if (!end || entry.item?.isConnected) return;
-    entry.item = this.makeItem(entry, end.ownerDocument);
-    end.insertBefore(entry.item, end.firstChild);
+    entry.item = this.makeItem(entry, end);
     end.addClass('aps-toolbar-end');
     this.markOpen(entry);
   }
 
-  private makeItem(entry: Watched, doc: Document): HTMLElement {
+  /** The button, first in the toolbar's end group. */
+  private makeItem(entry: Watched, end: HTMLElement): HTMLElement {
     // The markup of Atlas's ToolButton, so its look and spacing apply.
-    const item = doc.createElement('div');
-    item.className = `atlas-toolbar-item ${ITEM_CLASS}`;
-    const content = item.appendChild(doc.createElement('div'));
-    content.className = 'atlas-toolbar-item__content';
-    const tool = content.appendChild(doc.createElement('div'));
-    tool.className = 'atlas-tool-button';
-    const holder = tool.appendChild(doc.createElement('span'));
-    holder.addClass('aps-toolbar-holder');
-    const button = holder.appendChild(doc.createElement('button'));
-    button.type = 'button';
-    button.className = 'btn btn--toolbar btn--icon';
-    button.setAttribute('aria-label', t('toolbar.button'));
+    const item = end.createDiv({ cls: `atlas-toolbar-item ${ITEM_CLASS}`, prepend: true });
+    const tool = item.createDiv({ cls: 'atlas-toolbar-item__content' }).createDiv({ cls: 'atlas-tool-button' });
+    const button = tool.createSpan({ cls: 'aps-toolbar-holder' }).createEl('button', {
+      cls: 'btn btn--toolbar btn--icon',
+      attr: { type: 'button', 'aria-label': t('toolbar.button') },
+    });
     setIcon(button, 'drama');
-    const tip = item.appendChild(doc.createElement('span'));
-    tip.className = 'aps-toolbar-tip';
-    tip.textContent = t('toolbar.button');
+    item.createSpan({ cls: 'aps-toolbar-tip', text: t('toolbar.button') });
     button.addEventListener('click', (event) => {
       event.preventDefault();
       event.stopPropagation();
@@ -141,29 +133,23 @@ export class AtlasToolbar {
 
   private open(entry: Watched): void {
     const doc = entry.root.ownerDocument;
-    const el = doc.createElement('div');
-    el.className = 'aps-atlas-panel';
+    if ((doc.defaultView ?? window).getComputedStyle(entry.root).position === 'static') entry.root.addClass('aps-relative');
+    const el = entry.root.createDiv({ cls: 'aps-atlas-panel' });
     // Presses, wheels and keys in the panel are the panel's: the map under it must not pan, zoom or take shortcuts.
     for (const type of ['pointerdown', 'mousedown', 'wheel', 'contextmenu', 'keydown', 'dblclick'] as const) {
       el.addEventListener(type, (event) => event.stopPropagation());
     }
-    const header = el.appendChild(doc.createElement('div'));
-    header.className = 'aps-atlas-panel-header';
-    header.appendChild(doc.createElement('span')).textContent = t('view.title');
-    const close = header.appendChild(doc.createElement('button'));
-    close.className = 'clickable-icon aps-icon';
-    close.setAttribute('aria-label', t('common.close'));
+    const header = el.createDiv({ cls: 'aps-atlas-panel-header' });
+    header.createSpan({ text: t('view.title') });
+    const close = header.createEl('button', { cls: 'clickable-icon aps-icon', attr: { 'aria-label': t('common.close') } });
     setIcon(close, 'x');
     close.addEventListener('click', () => this.close(entry));
     el.addEventListener('keydown', (event) => {
       if (event.key === 'Escape') this.close(entry);
     });
-    const scroll = el.appendChild(doc.createElement('div'));
-    scroll.className = 'aps-scroll aps-atlas-panel-body';
-    if ((doc.defaultView ?? window).getComputedStyle(entry.root).position === 'static') entry.root.addClass('aps-relative');
-    entry.root.appendChild(el);
+    const scroll = el.createDiv({ cls: 'aps-scroll aps-atlas-panel-body' });
     const stage = new StagePanel(this.app, this.host, () => toggleAssetManager(entry.view));
-    stage.mount(scroll.appendChild(doc.createElement('div')));
+    stage.mount(scroll.createDiv());
     const resize = new (doc.defaultView ?? window).ResizeObserver(() => this.place(entry));
     resize.observe(entry.root);
     entry.panel = { el, stage, resize };

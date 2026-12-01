@@ -1,3 +1,4 @@
+import './dom-helpers';
 import { PlayerWindowBridge } from '../../src/atlas/PlayerWindowBridge';
 import { AssetManagerEyes } from '../../src/atlas/AssetManagerEyes';
 import { StageStore } from '../../src/stage/StageStore';

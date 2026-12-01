@@ -109,6 +109,7 @@ export class StagePanel {
     if (state.portraits.length === 0) el.createDiv({ cls: 'aps-empty', text: t('view.empty') });
     else drawPreview(el, state, { app: this.app, store: this.host.store, look: this.host.look(), aspect: this.host.playerAspect() });
     const grid = el.createDiv({ cls: 'aps-slots' });
+    grid.toggleClass('has-spotlight', state.portraits.some((p) => p.spotlight));
     grid.toggleClass('is-hidden', !state.visible);
     const host = this.host;
     const ctx = {

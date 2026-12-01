@@ -18,3 +18,4 @@ export class Modal {
   open(): void { document.body.appendChild(this.containerEl); (this as any).onOpen(); }
   close(): void { this.containerEl.remove(); (this as any).onClose(); }
 }
+export function getLanguage(): string { return 'es'; }

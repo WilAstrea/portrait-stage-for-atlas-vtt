@@ -20,16 +20,13 @@ export class ShowcaseView {
   private key = '';
 
   constructor(
-    private readonly doc: Document,
     parent: HTMLElement,
     private readonly resolveUrl: ResolveUrl,
     private readonly duration: () => number,
     private readonly reducedMotion: () => boolean,
   ) {
-    this.layer = parent.appendChild(doc.createElement('div'));
-    this.layer.className = 'aps-showcase';
-    this.shade = this.layer.appendChild(doc.createElement('div'));
-    this.shade.className = 'aps-showcase-shade';
+    this.layer = parent.createDiv({ cls: 'aps-showcase' });
+    this.shade = this.layer.createDiv({ cls: 'aps-showcase-shade' });
   }
 
   /** The figure showing a token, for the blows it takes. */
@@ -51,7 +48,7 @@ export class ShowcaseView {
     (showcase?.figures ?? []).forEach((data, index) => {
       let figure = this.figures.get(data.tokenId);
       if (!figure) {
-        figure = new FigureView(this.doc, 'aps-turn', data.path, this.resolveUrl, this.duration);
+        figure = new FigureView('aps-turn', data.path, this.resolveUrl, this.duration);
         figure.root.dataset.side = side;
         this.figures.set(data.tokenId, figure);
         this.enter(figure, side);
