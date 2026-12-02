@@ -3,7 +3,8 @@ import { liveConditions } from '../stage/conditions';
 import type { NewPortrait } from '../stage/stageState';
 import type { StageStore } from '../stage/StageStore';
 import type { LiveState, Portrait, Showcase, ShowcaseFigure } from '../stage/types';
-import { combatants, fightOn, HP_KEY, onPlayersSide, tokenName, turnHolders, turnKey, vitalsOf, type AtlasMapStore, type AtlasToken, type Combatant } from './atlasMap';
+import { combatants, fightOn, onPlayersSide, tokenName, turnHolders, turnKey, vitalsOf, type AtlasMapState, type AtlasMapStore, type AtlasToken, type Combatant } from './atlasMap';
+import { healthChange } from './health';
 import { sameTag } from './atlasAssets';
 import { ATLAS_VIEW_TYPE } from './atlasView';
 import type { ConditionCatalog } from './conditionCatalog';
@@ -42,6 +43,9 @@ export class AtlasMapLink {
   private lastTurn = '';
   private lastHp = new Map<string, number>();
   private summary = '';
+  private lastStageKey = '';
+  /** What of the map was read last: Atlas's store changes many times a second (the camera, the pointer), the stage reads only these. */
+  private seen: { tokens: unknown; initiative: unknown; mapPath: unknown } | null = null;
   /** A read in progress: a read its own writes cause runs once it ends, never inside it. */
   private reading = false;
   private again: boolean | null = null;
@@ -56,7 +60,13 @@ export class AtlasMapLink {
   ) {
     this.stops = [
       // Portraits added or tied to a note find their tokens at once; the turn portrait follows its switch.
-      stage.subscribe(() => this.read(false)),
+      stage.subscribe(() => {
+        // Only what ties portraits to tokens, or the turn portrait's switch: the stage's own live updates change neither.
+        const key = this.stageKey();
+        if (key === this.lastStageKey) return;
+        this.lastStageKey = key;
+        this.read(false);
+      }),
       catalog.onChange(() => this.read(false)),
       this.atlasPlugin()?.presentedScene?.onChange(() => this.sync()) ?? ((): void => undefined),
     ];
@@ -73,10 +83,29 @@ export class AtlasMapLink {
     const store = this.mapStore();
     if (store === this.watched?.store) return;
     this.watched?.stop();
-    this.watched = store ? { store, stop: store.subscribe(() => this.read(true)) } : null;
+    this.watched = store ? { store, stop: store.subscribe((state) => this.onMap(state)) } : null;
+    this.seen = null;
     this.lastTurn = '';
     this.lastHp = new Map();
     this.read(true);
+  }
+
+  private onMap(state: AtlasMapState): void {
+    const seen = { tokens: state.objects?.tokens, initiative: state.initiative, mapPath: state.mapPath };
+    const last = this.seen;
+    if (last && last.tokens === seen.tokens && last.initiative === seen.initiative && last.mapPath === seen.mapPath) return;
+    this.seen = seen;
+    this.read(true);
+  }
+
+  private stageKey(): string {
+    const state = this.stage.get();
+    return JSON.stringify([state.effects.turnPortrait, state.portraits.map((p) => [p.id, p.path, p.notePath, p.assetId, p.source, p.name, p.showHp, p.flipped])]);
+  }
+
+  /** The token resources of the watched map: which one is health. */
+  private resources(): ReturnType<ConditionCatalog['resourcesForMap']> {
+    return this.catalog.resourcesForMap(this.watched?.store.getState().mapPath);
   }
 
   /** Reads the map again: a character's note may name other art for the turn portrait. */
@@ -91,7 +120,7 @@ export class AtlasMapLink {
 
   /** The running fight's combatants, for the panel. */
   combatants(): Combatant[] {
-    return combatants(this.watched?.store.getState());
+    return combatants(this.watched?.store.getState(), this.resources());
   }
 
   /** The conditions tokens on the watched map may carry. */
@@ -99,15 +128,18 @@ export class AtlasMapLink {
     return this.catalog.forMap(this.watched?.store.getState().mapPath);
   }
 
-  /** Damage (negative) or healing on the token's hit points, kept between 0 and its maximum. False without a map or hit points. */
+  /**
+   * Damage (negative) or healing on the token's health, as Atlas's own health control and Combat+ write it:
+   * damage takes temporary hit points first; health that fills with damage (Daggerheart's marks) counts up.
+   * Kept between 0 and its maximum. False without a map or health.
+   */
   changeHp(tokenId: string, delta: number): boolean {
     const state = this.watched?.store.getState();
     const token = state?.objects?.tokens?.[tokenId];
-    const hp = token ? vitalsOf(token) : null;
-    if (!state?.updateTokens || !token || !hp || delta === 0) return false;
-    const current = Math.max(0, Math.min(hp.max, hp.current + delta));
+    const resources = token ? healthChange(token, this.resources(), delta) : null;
+    if (!state?.updateTokens || !resources) return false;
     // The whole record, from the token as the store holds it now (`resourceUpdate` in Atlas).
-    state.updateTokens([{ id: tokenId, changes: { resources: { ...token.resources, [HP_KEY]: { current, max: hp.max } } } }]);
+    state.updateTokens([{ id: tokenId, changes: { resources } }]);
     return true;
   }
 
@@ -156,6 +188,7 @@ export class AtlasMapLink {
     const fighting = fightOn(map);
     const holders = new Set(turnHolders(map));
     const definitions = this.catalog.byId();
+    const resources = this.resources();
     const live = new Map<string, LiveState>();
     const holding = new Set<string>();
     const shownTokens = new Set<string>();
@@ -167,21 +200,21 @@ export class AtlasMapLink {
       if (turn) holding.add(portrait.id);
       live.set(portrait.id, {
         tokenId: token.id,
-        hp: fighting ? vitalsOf(token) : null,
+        hp: fighting ? vitalsOf(token, resources) : null,
         turn,
         conditions: liveConditions(token.conditions, token.conditionValues, definitions),
       });
     }
     this.stage.setLive(live);
-    this.stage.setShowcase(this.showcase(map, tokens, holders, definitions));
+    this.stage.setShowcase(this.showcase(map, tokens, holders, definitions, resources));
     for (const figure of this.stage.get().showcase?.figures ?? []) shownTokens.add(figure.tokenId);
-    this.playHealth(tokens, shownTokens);
+    this.playHealth(tokens, shownTokens, resources);
     this.tell();
     if (mapChanged) this.followTurn(map, tokens, holders, holding);
   }
 
   /** Who holds the turn, as the turn portrait shows them; null when it is off, outside a fight, or nobody has art. */
-  private showcase(map: ReturnType<AtlasMapStore['getState']> | undefined, tokens: readonly AtlasToken[], holders: ReadonlySet<string>, definitions: ReturnType<ConditionCatalog['byId']>): Showcase | null {
+  private showcase(map: ReturnType<AtlasMapStore['getState']> | undefined, tokens: readonly AtlasToken[], holders: ReadonlySet<string>, definitions: ReturnType<ConditionCatalog['byId']>, resources: ReturnType<ConditionCatalog['resourcesForMap']>): Showcase | null {
     const state = this.stage.get();
     if (!state.effects.turnPortrait || !fightOn(map) || holders.size === 0) return null;
     const players = this.options.showcaseWho() === 'players';
@@ -198,7 +231,7 @@ export class AtlasMapLink {
         path,
         name: portrait?.name ?? tokenName(token),
         flipped: portrait?.flipped ?? false,
-        hp: vitalsOf(token),
+        hp: vitalsOf(token, resources),
         showHp: portrait?.showHp ?? true,
         conditions: liveConditions(token.conditions, token.conditionValues, definitions),
       });
@@ -207,14 +240,16 @@ export class AtlasMapLink {
   }
 
   /** A change of health on a token the stage shows plays on its portrait: the first reading of a token plays nothing. */
-  private playHealth(tokens: readonly AtlasToken[], shown: ReadonlySet<string>): void {
+  private playHealth(tokens: readonly AtlasToken[], shown: ReadonlySet<string>, resources: ReturnType<ConditionCatalog['resourcesForMap']>): void {
     const seen = new Map<string, number>();
     for (const token of tokens) {
-      const hp = vitalsOf(token);
+      const hp = vitalsOf(token, resources);
       if (!hp) continue;
-      seen.set(token.id, hp.current);
+      // Temporary hit points count: a blow they take is a blow.
+      const health = hp.current + hp.temp;
+      seen.set(token.id, health);
       const before = this.lastHp.get(token.id);
-      if (before !== undefined && before !== hp.current && shown.has(token.id)) this.stage.pulse({ kind: 'hit', tokenId: token.id, amount: hp.current - before });
+      if (before !== undefined && before !== health && shown.has(token.id)) this.stage.pulse({ kind: 'hit', tokenId: token.id, amount: health - before });
     }
     this.lastHp = seen;
   }

@@ -27,6 +27,11 @@ const PARTICLES: Partial<Record<VfxKind, ParticleLook>> = {
   arcane: { glyph: '✧', color: '#cfa8ff', mode: 'rise', count: 7, life: 3 },
   fear: { glyph: '!', color: '#d8c4ff', mode: 'twinkle', count: 2, life: 1.6 },
 };
+/** An original that has not loaded by then enters as its small copy. */
+const PREVIEW_AFTER_MS = 180;
+
+const wait = (ms: number): Promise<void> => new Promise((resolve) => window.setTimeout(resolve, ms));
+
 /** A figure shows the particles of at most this many of its conditions. */
 const MAX_PARTICLE_KINDS = 2;
 const HEAL_SPARKS = 8;
@@ -68,26 +73,61 @@ export class FigureView {
   private path: string;
   private conditionsKey = '';
 
-  constructor(className: string, path: string, private readonly resolveUrl: ResolveUrl, private readonly duration: () => number) {
-    this.root = this.div(className);
-    this.light = this.root.appendChild(this.div('aps-light'));
-    this.motion = this.light.appendChild(this.div('aps-motion'));
-    this.figure = this.motion.appendChild(this.div('aps-figure'));
+  /**
+   * `preview` is a small picture of the same figure (Atlas's 400 px copy of its token): shown while a large
+   * original takes long to load, from a network drive say, so the figure enters at once and sharpens after.
+   */
+  constructor(
+    parent: HTMLElement,
+    className: string,
+    path: string,
+    private readonly resolveUrl: ResolveUrl,
+    private readonly duration: () => number,
+    private readonly preview: string | null = null,
+  ) {
+    // Made in its place, in its own window's document (the player window's), hidden until it can paint.
+    this.root = parent.createDiv({ cls: `${className} aps-pending` });
+    this.light = this.root.createDiv({ cls: 'aps-light' });
+    this.motion = this.light.createDiv({ cls: 'aps-motion' });
+    this.figure = this.motion.createDiv({ cls: 'aps-figure' });
     this.path = path;
-    this.image = this.figure.appendChild(this.makeImage(path));
+    this.image = this.makeImage(path);
     // Beside the picture, not in it: the flash keeps its red or green whatever tint a condition gives the picture.
-    this.hit = this.motion.appendChild(this.div('aps-hit'));
-    this.particles = this.motion.appendChild(this.div('aps-particles'));
-    this.badges = this.root.appendChild(this.div('aps-badges'));
-    const hp = this.root.appendChild(this.div('aps-hp'));
-    this.hpFill = hp.appendChild(this.div('aps-hp-fill'));
-    this.hpText = hp.appendChild(this.div('aps-hp-text'));
+    this.hit = this.motion.createDiv({ cls: 'aps-hit' });
+    this.particles = this.motion.createDiv({ cls: 'aps-particles' });
+    this.badges = this.root.createDiv({ cls: 'aps-badges' });
+    const hp = this.root.createDiv({ cls: 'aps-hp' });
+    this.hpFill = hp.createDiv({ cls: 'aps-hp-fill' });
+    this.hpText = hp.createDiv({ cls: 'aps-hp-text' });
     this.setMask(path);
   }
 
   /** Resolves once the picture can paint, with its proportions on the box. */
-  ready(): Promise<void> {
-    return this.image.decode().catch(() => undefined).then(() => this.setRatio(this.image));
+  async ready(): Promise<void> {
+    const full = this.image;
+    const loaded = full.decode().then(
+      () => true,
+      () => false,
+    );
+    const previewUrl = this.preview && this.preview !== this.path ? this.resolveUrl(this.preview) : null;
+    const quick = previewUrl ? await Promise.race([loaded, wait(PREVIEW_AFTER_MS).then(() => null)]) : await loaded;
+    if (quick !== null || !previewUrl) {
+      this.setRatio(full);
+      return;
+    }
+    // The original is slow: the small copy stands in until it has loaded.
+    full.classList.add('aps-pending');
+    const small = this.makeImage(this.preview as string);
+    this.image = small;
+    await small.decode().catch(() => undefined);
+    this.setRatio(small);
+    void loaded.then((ok) => {
+      if (!ok || this.image !== small) return;
+      this.image = full;
+      this.setRatio(full);
+      full.classList.remove('aps-pending');
+      full.animate([{ opacity: 0 }, { opacity: 1 }], { duration: this.duration(), easing: 'ease' }).onfinish = (): void => small.remove();
+    });
   }
 
   get side(): 'left' | 'right' {
@@ -103,10 +143,11 @@ export class FigureView {
   setImage(path: string): void {
     if (path === this.path) return;
     this.path = path;
+    // An original still loading behind its small copy is not wanted any more.
+    this.figure.querySelectorAll('img.aps-pending').forEach((img) => img.remove());
     const old = this.image;
     const incoming = this.makeImage(path);
     incoming.classList.add('aps-pending');
-    this.figure.appendChild(incoming);
     this.image = incoming;
     void incoming.decode().catch(() => undefined).then(() => {
       this.setRatio(incoming);
@@ -125,9 +166,14 @@ export class FigureView {
     const first = dominant(conditions);
     for (const kind of VFX_KINDS) this.root.classList.toggle(`vfx-${kind}`, first?.vfx === kind);
     if (first) this.root.style.setProperty('--aps-cond-glow', glowOf(first.color));
-    this.badges.replaceChildren(...conditions.map((c) => this.badge(c)));
+    this.badges.empty();
+    for (const condition of conditions) this.badge(condition);
     const kinds = [...new Set(conditions.map((c) => c.vfx))].filter((k) => PARTICLES[k]).slice(0, MAX_PARTICLE_KINDS);
-    this.particles.replaceChildren(...kinds.flatMap((k, salt) => this.particleSet(PARTICLES[k] as ParticleLook, salt)));
+    this.particles.empty();
+    kinds.forEach((kind, salt) => {
+      const look = PARTICLES[kind] as ParticleLook;
+      for (let i = 0; i < look.count; i++) this.particle(this.particles, look, i, salt);
+    });
   }
 
   /** The health bar under the figure, while `visible`. */
@@ -138,7 +184,8 @@ export class FigureView {
     const share = Math.max(0, Math.min(1, hp.current / hp.max));
     this.hpFill.style.width = `${share * 100}%`;
     this.hpFill.style.setProperty('--aps-hp-color', share > 0.5 ? '#22c55e' : share > 0.25 ? '#eab308' : '#ef4444');
-    this.hpText.textContent = `${hp.current}/${hp.max}`;
+    this.hpText.textContent = hp.temp > 0 ? `${hp.current}/${hp.max} +${hp.temp}` : `${hp.current}/${hp.max}`;
+    this.root.classList.toggle('has-temp-hp', hp.temp > 0);
   }
 
   /** A blow (negative) or healing: the silhouette flashes red or green, the figure jolts or glows, the number rises. */
@@ -151,27 +198,22 @@ export class FigureView {
       const jolt = [0, -2.4, 2, -1.4, 0.8, 0].map((x) => ({ transform: `translateX(${x}%)` }));
       this.light.animate(jolt, { duration: 420, easing: 'ease-out', composite: 'add' });
     }
-    if (!damage) this.motion.append(...this.sparks());
-    const number = this.root.appendChild(this.div(`aps-float ${damage ? 'is-damage' : 'is-heal'}`));
-    number.textContent = damage ? `${amount}` : `+${amount}`;
+    if (!damage) this.sparks();
+    const number = this.root.createDiv({ cls: `aps-float ${damage ? 'is-damage' : 'is-heal'}`, text: damage ? `${amount}` : `+${amount}` });
     number.addEventListener('animationend', () => number.remove(), { once: true });
   }
 
-  private sparks(): HTMLElement[] {
-    return Array.from({ length: HEAL_SPARKS }, (_, i) => {
-      const spark = this.particle({ glyph: '✦', color: '#7dffa8', mode: 'rise', count: HEAL_SPARKS, life: 1.4 }, i, 9);
+  private sparks(): void {
+    const look: ParticleLook = { glyph: '✦', color: '#7dffa8', mode: 'rise', count: HEAL_SPARKS, life: 1.4 };
+    for (let i = 0; i < HEAL_SPARKS; i++) {
+      const spark = this.particle(this.motion, look, i, 9);
       spark.classList.add('is-once');
       spark.addEventListener('animationend', () => spark.remove(), { once: true });
-      return spark;
-    });
+    }
   }
 
-  private particleSet(look: ParticleLook, salt: number): HTMLElement[] {
-    return Array.from({ length: look.count }, (_, i) => this.particle(look, i, salt));
-  }
-
-  private particle(look: ParticleLook, i: number, salt: number): HTMLElement {
-    const el = createSpan({ cls: `aps-particle is-${look.mode}`, text: look.glyph });
+  private particle(parent: HTMLElement, look: ParticleLook, i: number, salt: number): HTMLElement {
+    const el = parent.createSpan({ cls: `aps-particle is-${look.mode}`, text: look.glyph });
     const s = el.style;
     s.setProperty('--aps-particle-color', look.color);
     s.setProperty('--aps-life', `${look.life}s`);
@@ -183,8 +225,8 @@ export class FigureView {
     return el;
   }
 
-  private badge(condition: LiveCondition): HTMLElement {
-    const badge = this.div('aps-badge');
+  private badge(condition: LiveCondition): void {
+    const badge = this.badges.createDiv({ cls: 'aps-badge' });
     badge.classList.toggle('is-light', isLight(condition.color));
     badge.style.setProperty('--aps-badge-color', condition.color);
     badge.setAttribute('aria-label', condition.name);
@@ -196,15 +238,11 @@ export class FigureView {
       badge.textContent = condition.name.charAt(0).toUpperCase();
     }
     if (condition.value !== undefined) badge.createDiv({ cls: 'aps-badge-value', text: String(condition.value) });
-    return badge;
   }
 
-  private div(className: string): HTMLDivElement {
-    return createDiv({ cls: className });
-  }
-
+  /** A picture of the figure, in its place under the others. */
   private makeImage(path: string): HTMLImageElement {
-    return createEl('img', { cls: 'aps-image', attr: { alt: '', draggable: 'false', decoding: 'async', src: this.resolveUrl(path) ?? '' } });
+    return this.figure.createEl('img', { cls: 'aps-image', attr: { alt: '', draggable: 'false', decoding: 'async', src: this.resolveUrl(path) ?? '' } });
   }
 
   /** The box takes the picture's proportions. */

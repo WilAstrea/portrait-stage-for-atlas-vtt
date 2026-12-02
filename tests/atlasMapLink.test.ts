@@ -49,9 +49,11 @@ const DEFINITIONS: ConditionDefinition[] = [
   { id: 'poisoned', name: 'Poisoned', color: '#4caf50', icon: 'poison' },
   { id: 'frightened', name: 'Frightened', color: '#9c27b0', icon: 'terror', valued: true },
 ];
+let RESOURCES: unknown[] = [];
 const catalog = {
   byId: () => new Map(DEFINITIONS.map((d) => [d.id, d])),
   forMap: () => DEFINITIONS,
+  resourcesForMap: () => RESOURCES,
   onChange: () => () => undefined,
 } as unknown as ConditionCatalog;
 
@@ -67,6 +69,7 @@ const fight = (active: string | null, round = 1) => ({
 });
 
 function setup(options: { bringsIn?: boolean; who?: 'all' | 'players' } = {}) {
+  RESOURCES = [];
   const atlas = fakeAtlas({ mapPath: 'atlas-vtt/collections/c/scenes/m.json', objects: { tokens: baseTokens }, initiative: fight(null) });
   const store = new StageStore(null, {}, () => 'sides', () => undefined);
   // Kaelen is found by its note alone: another picture, another name.
@@ -111,8 +114,8 @@ describe('the map players are shown', () => {
     atlas.set({ initiative: fight('t1') });
     expect(link.changeHp('t2', -20)).toBe(true);
     expect(link.changeHp('t1', 10)).toBe(true);
-    expect(byName('Brisa').hp).toEqual({ current: 0, max: 30 });
-    expect(byName('Kaelen').hp).toEqual({ current: 50, max: 50 });
+    expect(byName('Brisa').hp).toEqual({ current: 0, max: 30, temp: 0 });
+    expect(byName('Kaelen').hp).toEqual({ current: 50, max: 50, temp: 0 });
     expect(atlas.calls.map((c) => c[0])).toEqual(['setTokensCondition', 'updateTokens', 'updateTokens']);
   });
 
@@ -123,6 +126,37 @@ describe('the map players are shown', () => {
     link.changeHp('t2', -5);
     link.changeHp('t2', 3);
     expect(pulses).toEqual([{ kind: 'hit', tokenId: 't2', amount: -5 }, { kind: 'hit', tokenId: 't2', amount: 3 }]);
+  });
+
+  it('takes damage from temporary hit points first, as Combat+ does', () => {
+    const { atlas, link, byName, pulses } = setup();
+    atlas.set({ objects: { tokens: { ...baseTokens, t2: { ...baseTokens.t2, resources: { hp: { current: 12, max: 30 }, 'temp-hp': { current: 5, max: 5 } } } } } });
+    atlas.set({ initiative: fight('t1') });
+    pulses.length = 0;
+    link.changeHp('t2', -8);
+    expect(byName('Brisa').hp).toEqual({ current: 9, max: 30, temp: 0 });
+    expect(pulses).toEqual([{ kind: 'hit', tokenId: 't2', amount: -8 }]);
+  });
+
+  it('counts health that fills with damage (Daggerheart) the other way', () => {
+    const { atlas, link, byName, pulses } = setup();
+    RESOURCES = [{ key: 'hp', name: 'HP', field: 'hp', direction: 'fills' }];
+    atlas.set({ objects: { tokens: { ...baseTokens, t2: { ...baseTokens.t2, resources: { hp: { current: 1, max: 6 } } } } } });
+    atlas.set({ initiative: fight('t1') });
+    expect(byName('Brisa').hp).toEqual({ current: 5, max: 6, temp: 0 });
+    pulses.length = 0;
+    link.changeHp('t2', -2);
+    expect(byName('Brisa').hp).toEqual({ current: 3, max: 6, temp: 0 });
+    expect(pulses).toEqual([{ kind: 'hit', tokenId: 't2', amount: -2 }]);
+    expect(atlas.calls.at(-1)?.[1]).toEqual([{ id: 't2', changes: { resources: { hp: { current: 3, max: 6 } } } }]);
+  });
+
+  it('lists combatants with no token on the map, without health, and ignores them for the turn', () => {
+    const { atlas, link, store } = setup();
+    atlas.set({ initiative: { isActive: true, round: 1, entries: [{ name: 'Ari', isActive: true }, { tokenId: 't1', isActive: false }] } });
+    expect(link.combatants().map((c) => [c.name, c.tokenId, c.hp, c.turn])).toEqual([['Ari', null, null, true], ['Kaelen', 't1', { current: 50, max: 50, temp: 0 }, false]]);
+    expect(store.get().showcase).toBeNull();
+    expect(store.get().portraits.some((p) => p.spotlight)).toBe(false);
   });
 
   it('lists the fight’s combatants in turn order', () => {

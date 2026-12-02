@@ -7,7 +7,7 @@ import type { SceneLibrary } from '../stage/SceneLibrary';
 import type { StageStore } from '../stage/StageStore';
 import { SLOT_COUNT, type Portrait, type SavedScene, type StageLook, type StageState } from '../stage/types';
 import { ImagePickerModal } from './modals';
-import { iconButton, textButton } from './panelParts';
+import { clearTips, iconButton, textButton } from './panelParts';
 import { drawCombat } from './combatSection';
 import { drawScenes } from './scenesSection';
 import { drawSlot } from './slotCard';
@@ -50,6 +50,7 @@ export interface PanelHost extends SlotMenuHost {
 export class StagePanel {
   private el: HTMLElement | null = null;
   private stops: Array<() => void> = [];
+  private queued = false;
   /** Amounts typed in the fight section, kept while the panel redraws. */
   private readonly amounts = new Map<string, string>();
 
@@ -63,11 +64,11 @@ export class StagePanel {
     this.el = el;
     el.addClass('aps-panel');
     this.stops.push(
-      this.host.store.subscribe(() => this.draw()),
-      this.host.scenes.subscribe(() => this.draw()),
-      this.host.onPlayerWindowChange(() => this.draw()),
-      this.host.onLookChange(() => this.draw()),
-      this.host.onCombatChange(() => this.draw()),
+      this.host.store.subscribe(() => this.schedule()),
+      this.host.scenes.subscribe(() => this.schedule()),
+      this.host.onPlayerWindowChange(() => this.schedule()),
+      this.host.onLookChange(() => this.schedule()),
+      this.host.onCombatChange(() => this.schedule()),
     );
     const over = (event: DragEvent): void => event.preventDefault();
     const drop = (event: DragEvent): void => {
@@ -88,13 +89,25 @@ export class StagePanel {
   destroy(): void {
     this.stops.forEach((stop) => stop());
     this.stops = [];
+    if (this.el) clearTips(this.el.ownerDocument);
     this.el?.empty();
     this.el = null;
+  }
+
+  /** Several changes in one frame (a turn moves the spotlight and the health together) draw the panel once. */
+  private schedule(): void {
+    if (this.queued || !this.el) return;
+    this.queued = true;
+    (this.el.ownerDocument.defaultView ?? window).requestAnimationFrame(() => {
+      this.queued = false;
+      this.draw();
+    });
   }
 
   private draw(): void {
     const el = this.el;
     if (!el) return;
+    clearTips(el.ownerDocument);
     // Drawn anew on every change: keep where the GM was (scroll, the control that had focus).
     const scroller = el.closest<HTMLElement>('.aps-scroll') ?? el;
     const scroll = scroller.scrollTop;
@@ -147,36 +160,28 @@ export class StagePanel {
       if (!(this.assetManager ?? (() => this.host.toggleAssetManager()))()) new Notice(t('notice.noMap'));
     }, 'aps-atlas-button');
     assets.createSpan({ text: t('action.assetManager') });
+    textButton(bar, 'log-out', t('action.clearAll'), () => store.clear(), 'mod-warning').toggleClass('is-disabled', !anyone);
 
-    // Words, not bare icons: Atlas switches off Obsidian's tooltips over its map, so an icon alone says nothing.
-    const quick = el.createDiv({ cls: 'aps-main-actions' });
-    textButton(quick, 'image-plus', t('action.add'), () => new ImagePickerModal(this.app, (file) => this.host.addImage(file.path)).open());
-    textButton(quick, 'sun-dim', t('action.clearSpotlight'), () => store.clearSpotlight()).toggleClass('is-disabled', !state.portraits.some((p) => p.spotlight));
-    textButton(quick, visible ? 'eye-off' : 'eye', visible ? t('action.hide') : t('action.show'), () => store.setVisible(!visible), visible ? '' : 'is-active');
+    // Icons, their words in a tip: the panel stays small over the map.
+    const quick = el.createDiv({ cls: 'aps-icon-row' });
+    iconButton(quick, 'image-plus', t('action.add'), () => new ImagePickerModal(this.app, (file) => this.host.addImage(file.path)).open());
+    iconButton(quick, 'sun-dim', t('action.clearSpotlight'), () => store.clearSpotlight()).toggleClass('is-disabled', !state.portraits.some((p) => p.spotlight));
+    iconButton(quick, visible ? 'eye-off' : 'eye', visible ? t('action.hide') : t('action.show'), () => store.setVisible(!visible)).toggleClass('is-active', !visible);
+    iconButton(quick, 'users', t('action.protagonists'), () => void this.host.bringProtagonists());
+    iconButton(quick, allOut ? 'user-check' : 'user-minus', allOut ? t('action.unbenchAll') : t('action.benchAll'), () => store.benchAll(!allOut)).toggleClass('is-disabled', !anyone);
 
-    const main = el.createDiv({ cls: 'aps-main-actions' });
-    textButton(main, 'users', t('action.protagonists'), () => void this.host.bringProtagonists());
-    textButton(main, allOut ? 'user-check' : 'user-minus', allOut ? t('action.unbenchAll') : t('action.benchAll'), () => store.benchAll(!allOut)).toggleClass(
-      'is-disabled',
-      !anyone,
-    );
-    textButton(main, 'log-out', t('action.clearAll'), () => store.clear(), 'mod-warning').toggleClass('is-disabled', !anyone);
-
-    const effects = el.createDiv({ cls: 'aps-effects' });
+    const effects = quick.createDiv({ cls: 'aps-effects' });
     effects.createSpan({ cls: 'aps-effects-label', text: t('effects.title') });
     const { cinema, blur, rain, turnPortrait } = state.effects;
-    const turn = textButton(effects, 'square-user', t('effects.turnPortrait'), () => store.setEffect('turnPortrait', !turnPortrait));
-    turn.toggleClass('is-active', turnPortrait);
-    turn.setAttr('aria-label', t('effects.turnPortrait.desc'));
+    iconButton(effects, 'square-user', `${t('effects.turnPortrait')}: ${t('effects.turnPortrait.desc')}`, () => store.setEffect('turnPortrait', !turnPortrait)).toggleClass('is-active', turnPortrait);
     const autoCinema = !cinema && this.host.look().spotlightCinema && state.portraits.some((p) => p.spotlight);
-    const film = textButton(effects, 'rectangle-horizontal', autoCinema ? t('effects.cinemaAuto') : t('effects.cinema'), () => store.setEffect('cinema', !cinema));
+    const film = iconButton(effects, 'rectangle-horizontal', autoCinema ? t('effects.cinemaAuto') : t('effects.cinema'), () => store.setEffect('cinema', !cinema));
     film.toggleClass('is-active', cinema);
     film.toggleClass('is-auto', autoCinema);
-    textButton(effects, 'droplets', t('effects.blur'), () => store.setEffect('blur', !blur)).toggleClass('is-active', blur);
-    textButton(effects, 'cloud-rain', t('effects.rain'), () => store.setEffect('rain', !rain)).toggleClass('is-active', rain);
-    textButton(effects, 'vibrate', t('effects.shake'), () => store.pulse({ kind: 'shake' }));
-    const flash = textButton(effects, 'zap', t('effects.flash'), () => undefined);
-    flash.addEventListener('click', (event) => {
+    iconButton(effects, 'droplets', t('effects.blur'), () => store.setEffect('blur', !blur)).toggleClass('is-active', blur);
+    iconButton(effects, 'cloud-rain', t('effects.rain'), () => store.setEffect('rain', !rain)).toggleClass('is-active', rain);
+    iconButton(effects, 'vibrate', t('effects.shake'), () => store.pulse({ kind: 'shake' }));
+    iconButton(effects, 'zap', t('effects.flash'), (event) => {
       const menu = new Menu();
       for (const color of FLASH_COLORS) {
         menu.addItem((item) => item.setTitle(t(`flash.${color}`)).onClick(() => store.pulse({ kind: 'flash', color })));

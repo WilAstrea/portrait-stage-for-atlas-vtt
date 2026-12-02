@@ -41,7 +41,9 @@ When no map is open, use the ribbon icon or the command to open it in the sideba
 - Shift-click to share the spotlight with more than one portrait.
 - Untick **In scene** to leave someone in black and white, a little lower, ready to come back.
 
-**Under each portrait:** move, flip, conditions, character note, size, change image, remove.
+**Under each portrait:** flip, smaller, bigger and conditions. Everything else (move, character note, change image, original picture, health bar, remove) is behind ⋯ or a right click on the portrait.
+
+**Icons:** the panel's actions and effects are icons; rest the pointer on one to read what it does.
 
 <img src="https://raw.githubusercontent.com/WilAstrea/portrait-stage-for-atlas-vtt/main/docs/panel.png" alt="The stage panel inside Atlas" width="320">
 
@@ -84,8 +86,9 @@ A portrait shows conditions only when its token is on the map players are shown.
   - It uses the portrait's art, then the character note's art, then the token's original image.
   - Switch it off in the panel's Effects row when the screen is needed for the map.
   - In the settings, you can limit it to the players' side.
-- **Health bar:** a health bar sits under the portrait, with the token's hit points read live from Atlas.
-- **Fight section:** the panel lists the combatants in initiative order. Type an amount and press *Damage* or *Heal*. Enter deals damage, and Shift+Enter heals.
+- **Health bar:** a health bar sits under the portrait, with the token's hit points read live from Atlas. It reads the collection's own hit point resource, so health that fills with damage (Daggerheart's marks) shows what is left, and temporary hit points show beside it.
+- **Fight section:** the panel lists the combatants in initiative order, those with no token on the map too. Type an amount and press *Damage* or *Heal*. Enter deals damage, and Shift+Enter heals. Damage spends temporary hit points first.
+- **Combat+ for Atlas VTT:** damage, healing and conditions that Combat+ applies show on the portraits like any others, and the panel writes health the same way Combat+ does.
 - **Blows and healing:** any change of hit points, from the panel or from Atlas, plays on the portrait.
   - Damage: a red flash on its silhouette, a jolt and the number.
   - Healing: a green glow with sparks.

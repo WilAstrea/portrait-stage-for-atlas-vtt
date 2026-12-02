@@ -1,4 +1,7 @@
 import type { Vitals } from '../stage/types';
+import { vitalsOf, type ResourceDefinition } from './health';
+
+export { vitalsOf, type ResourceDefinition } from './health';
 
 /** The parts of an Atlas map token the stage reads (`TokenEntity` in Atlas). */
 export interface AtlasToken {
@@ -20,7 +23,9 @@ export interface AtlasToken {
 }
 
 export interface AtlasEntry {
-  readonly tokenId: string;
+  /** None for a player at the table or an enemy added by name. */
+  readonly tokenId?: string;
+  readonly name?: string;
   readonly isActive?: boolean;
   readonly delayed?: boolean;
   readonly sitsOut?: boolean;
@@ -44,17 +49,7 @@ export interface AtlasMapStore {
   subscribe(listener: (state: AtlasMapState) => void): () => void;
 }
 
-/** Atlas's key of hit points among a token's resources (`HP_RESOURCE` in Atlas). */
-export const HP_KEY = 'hp';
-
 export const tokenName = (token: AtlasToken): string => token.name || token.statblockName || '';
-
-export function vitalsOf(token: AtlasToken): Vitals | null {
-  const hp = token.resources?.[HP_KEY];
-  const current = Number(hp?.current);
-  const max = Number(hp?.max);
-  return hp && Number.isFinite(current) && Number.isFinite(max) && max > 0 ? { current, max } : null;
-}
 
 /** Whether the fight is running. */
 export const fightOn = (map: AtlasMapState | undefined): boolean => map?.initiative?.isActive === true;
@@ -62,7 +57,7 @@ export const fightOn = (map: AtlasMapState | undefined): boolean => map?.initiat
 /** The ids of the tokens that hold the turn now: the active combatant (by sides, those marked active). */
 export function turnHolders(map: AtlasMapState | undefined): string[] {
   if (!fightOn(map)) return [];
-  return (map?.initiative?.entries ?? []).filter((e) => e.isActive && !e.delayed && !e.sitsOut).map((e) => e.tokenId);
+  return (map?.initiative?.entries ?? []).flatMap((e) => (e.isActive && !e.delayed && !e.sitsOut && e.tokenId ? [e.tokenId] : []));
 }
 
 /** What tells one turn from the next: the round and who holds it; '' outside a fight. */
@@ -78,7 +73,8 @@ export const onPlayersSide = (token: AtlasToken): boolean => (token.side ? token
 
 /** A combatant of the running fight, as the GM's panel lists it. */
 export interface Combatant {
-  readonly tokenId: string;
+  /** Null for one with no token on the map (a player at the table, an enemy added by name): Atlas keeps no health for it. */
+  readonly tokenId: string | null;
   readonly name: string;
   readonly hp: Vitals | null;
   readonly turn: boolean;
@@ -86,13 +82,13 @@ export interface Combatant {
 }
 
 /** The fight's combatants in the tracker's order; none outside a fight. */
-export function combatants(map: AtlasMapState | undefined): Combatant[] {
+export function combatants(map: AtlasMapState | undefined, definitions: readonly ResourceDefinition[] = []): Combatant[] {
   if (!fightOn(map)) return [];
   const tokens = map?.objects?.tokens ?? {};
-  const holders = new Set(turnHolders(map));
-  return (map?.initiative?.entries ?? []).flatMap((entry) => {
-    const token = tokens[entry.tokenId];
-    if (!token) return [];
-    return [{ tokenId: token.id, name: tokenName(token), hp: vitalsOf(token), turn: holders.has(token.id), hidden: token.isHidden === true }];
+  return (map?.initiative?.entries ?? []).flatMap<Combatant>((entry) => {
+    const token = entry.tokenId ? tokens[entry.tokenId] : undefined;
+    const turn = entry.isActive === true && !entry.delayed && !entry.sitsOut;
+    if (!token) return entry.name ? [{ tokenId: null, name: entry.name, hp: null, turn, hidden: false }] : [];
+    return [{ tokenId: token.id, name: tokenName(token), hp: vitalsOf(token, definitions), turn, hidden: token.isHidden === true }];
   });
 }

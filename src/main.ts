@@ -1,4 +1,4 @@
-import { debounce, Notice, Plugin, type EventRef } from 'obsidian';
+import { debounce, Notice, Plugin } from 'obsidian';
 import { AssetManagerEyes } from './atlas/AssetManagerEyes';
 import { AtlasToolbar } from './atlas/AtlasToolbar';
 import { AtlasAssetResolver } from './atlas/atlasAssets';
@@ -25,14 +25,7 @@ import { TOUR_VERSION, TutorialModal } from './ui/TutorialModal';
 import type { PanelHost } from './ui/StagePanel';
 import { STAGE_VIEW_TYPE, StageView } from './ui/StageView';
 import { followVault } from './vaultFollowing';
-
-/** Atlas tells other views its library changed with this workspace event. */
-const ATLAS_ASSETS_CHANGED = 'atlas-vtt:refresh-assets';
-/** …and that a collection's or campaign's settings (its conditions among them) changed with this one. */
-const ATLAS_SETTINGS_CHANGED = 'atlas-vtt:collection-settings-changed';
-
-/** The workspace's `on` for events Obsidian's types do not list. */
-type CustomEvents = { on(name: string, callback: () => void): EventRef };
+import { watchWorkspace } from './workspaceWatch';
 
 export default class PortraitStagePlugin extends Plugin implements SettingsHost, PanelHost, CommandHost {
   data!: PluginData;
@@ -91,16 +84,27 @@ export default class PortraitStagePlugin extends Plugin implements SettingsHost,
     this.addRibbonIcon('drama', t('command.open'), () => void this.openPanel());
     this.addSettingTab(new StageSettingTab(this.app, this));
     registerCommands(this);
-    this.registerWindows();
-    followVault(this, {
-      store: this.store,
-      scenes: this.scenes,
-      originals: this.originals,
+    watchWorkspace(this, {
+      bridge: this.bridge,
+      eyes: this.eyes,
+      toolbar: this.toolbar,
+      mapLink: this.mapLink,
+      resolver: this.resolver,
       catalog: this.catalog,
-      originalsChosen: () => this.data.originals,
-      artMayChange: () => {
+      ready: () => {
+        followVault(this, {
+          store: this.store,
+          scenes: this.scenes,
+          originals: this.originals,
+          catalog: this.catalog,
+          originalsChosen: () => this.data.originals,
+          artMayChange: () => {
+            this.upgradeCopies();
+            this.mapLink.refresh();
+          },
+        });
         this.upgradeCopies();
-        this.mapLink.refresh();
+        if (this.data.tutorialVersion !== TOUR_VERSION) this.showTutorial();
       },
     });
   }
@@ -257,56 +261,5 @@ export default class PortraitStagePlugin extends Plugin implements SettingsHost,
     if (!leaf) return;
     if (!existing) await leaf.setViewState({ type: STAGE_VIEW_TYPE, active: true });
     await this.app.workspace.revealLeaf(leaf);
-  }
-
-  /** The player window and the asset manager may live in any window: watch each as it opens. */
-  private registerWindows(): void {
-    this.registerEvent(
-      this.app.workspace.on('window-open', (_win, win) => {
-        this.bridge.watch(win);
-        this.eyes.observe(win.document);
-      }),
-    );
-    this.registerEvent(
-      this.app.workspace.on('window-close', (_win, win) => {
-        this.bridge.unwatch(win);
-        this.eyes.forget(win.document);
-      }),
-    );
-    this.registerEvent(
-      this.app.workspace.on('layout-change', () => {
-        this.bridge.scan();
-        this.toolbar.sync();
-        this.mapLink.sync();
-      }),
-    );
-    this.registerEvent(
-      this.app.workspace.on('active-leaf-change', () => {
-        this.toolbar.sync();
-        this.mapLink.sync();
-      }),
-    );
-    this.registerEvent(
-      (this.app.workspace as unknown as CustomEvents).on(ATLAS_ASSETS_CHANGED, () => {
-        this.resolver.forget();
-        this.eyes.rescan();
-      }),
-    );
-    this.registerEvent((this.app.workspace as unknown as CustomEvents).on(ATLAS_SETTINGS_CHANGED, () => this.catalog.invalidate()));
-    this.app.workspace.onLayoutReady(() => {
-      this.eyes.observe(activeDocument);
-      this.app.workspace.iterateAllLeaves((leaf) => {
-        const win = leaf.view.containerEl.ownerDocument.defaultView;
-        if (win && win !== window) {
-          this.bridge.watch(win);
-          this.eyes.observe(win.document);
-        }
-      });
-      this.bridge.scan();
-      this.toolbar.sync();
-      this.upgradeCopies();
-      this.mapLink.sync();
-      if (this.data.tutorialVersion !== TOUR_VERSION) this.showTutorial();
-    });
   }
 }

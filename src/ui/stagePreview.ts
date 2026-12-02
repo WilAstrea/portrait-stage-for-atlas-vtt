@@ -1,6 +1,6 @@
 import type { App } from 'obsidian';
 import { t } from '../i18n';
-import { imageUrl } from '../images';
+import { thumbnail } from './thumbnails';
 import { anySpotlight, placePortraits } from '../stage/layout';
 import type { StageStore } from '../stage/StageStore';
 import type { StageLook, StageState } from '../stage/types';
@@ -55,7 +55,7 @@ export function drawPreview(parent: HTMLElement, state: StageState, ctx: Preview
     img.addEventListener('load', () => {
       if (img.naturalHeight > 0) item.style.setProperty('--aps-ratio', String(img.naturalWidth / img.naturalHeight));
     });
-    img.src = imageUrl(ctx.app, portrait.path) ?? '';
+    thumbnail(ctx.app, portrait.path, img);
 
     item.addEventListener('keydown', (event) => {
       if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;

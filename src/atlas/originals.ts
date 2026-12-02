@@ -37,6 +37,8 @@ export const isAtlasCopy = (path: string): boolean => path.startsWith(ATLAS_FOLD
  */
 export class OriginalFinder {
   private index: Map<string, TFile[]> | null = null;
+  /** Answers already found, until the vault changes: the map asks for the same tokens many times. */
+  private readonly found = new Map<string, string>();
 
   constructor(
     private readonly app: App,
@@ -48,6 +50,7 @@ export class OriginalFinder {
   /** The vault changed: the index is built again when next asked. */
   invalidate(): void {
     this.index = null;
+    this.found.clear();
   }
 
   /** The image the stage shows for an Atlas token: its original when one is known or found, else Atlas's copy. */
@@ -55,7 +58,12 @@ export class OriginalFinder {
     const chosen = this.linked()[image.path];
     if (chosen && isImageFile(this.app.vault.getAbstractFileByPath(chosen))) return chosen;
     if (!this.enabled() || !isAtlasCopy(image.path)) return image.path;
-    return this.find(image)?.path ?? image.path;
+    const key = `${image.path}\n${image.name}`;
+    const known = this.found.get(key);
+    if (known !== undefined) return known;
+    const path = this.find(image)?.path ?? image.path;
+    this.found.set(key, path);
+    return path;
   }
 
   /**

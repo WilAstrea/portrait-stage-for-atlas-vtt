@@ -1,4 +1,3 @@
-/* eslint-disable */
 // Obsidian's DOM helpers, for the browser pages that stand in for Obsidian.
 const SVG = 'http://www.w3.org/2000/svg';
 function fill(e: Element, o: any = {}): void {
@@ -33,3 +32,7 @@ const E = Element.prototype as any;
 E.addClass ??= function (...c: string[]) { this.classList.add(...c); };
 E.removeClass ??= function (...c: string[]) { this.classList.remove(...c); };
 E.toggleClass ??= function (c: string, on: boolean) { this.classList.toggle(c, on); };
+E.empty ??= function () { this.replaceChildren(); };
+E.setText ??= function (t: string) { this.textContent = t; };
+E.setAttr ??= function (k: string, v: string) { this.setAttribute(k, v); };
+E.instanceOf ??= function (type: { name: string }) { return this.constructor?.name === type.name || this instanceof (this.ownerDocument.defaultView as any)[type.name]; };

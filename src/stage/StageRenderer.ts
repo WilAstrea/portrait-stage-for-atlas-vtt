@@ -1,3 +1,4 @@
+import { isAtlasCopy } from '../atlas/originals';
 import { FLASH_CSS, type Pulse } from './effects';
 import { FigureView, type ResolveUrl } from './FigureView';
 import { anySpotlight, placePortraits, type Placement } from './layout';
@@ -42,16 +43,19 @@ export class StageRenderer {
 
   constructor(private readonly host: HTMLElement, look: StageLook, private readonly resolveUrl: ResolveUrl) {
     this.doc = host.ownerDocument;
-    this.stage = this.div('aps-stage');
-    this.stage.append(this.div('aps-backdrop'), this.div('aps-vignette'));
-    this.cast = this.stage.appendChild(this.div('aps-cast'));
+    // At the bottom of Atlas's layer, made in the player window's own document.
+    this.stage = host.createDiv({ cls: 'aps-stage', prepend: true });
+    this.stage.createDiv({ cls: 'aps-backdrop' });
+    this.stage.createDiv({ cls: 'aps-vignette' });
+    this.cast = this.stage.createDiv({ cls: 'aps-cast' });
     this.showcase = new ShowcaseView(this.stage, resolveUrl, () => this.duration(), () => this.reducedMotion());
-    const rain = this.stage.appendChild(this.div('aps-rain'));
-    rain.append(this.div('aps-rain-far'), this.div('aps-rain-near'));
+    const rain = this.stage.createDiv({ cls: 'aps-rain' });
+    rain.createDiv({ cls: 'aps-rain-far' });
+    rain.createDiv({ cls: 'aps-rain-near' });
     this.stage.style.setProperty('--aps-rain-far', RAIN_FAR);
     this.stage.style.setProperty('--aps-rain-near', RAIN_NEAR);
-    this.stage.append(this.div('aps-bar is-top'), this.div('aps-bar is-bottom'));
-    host.prepend(this.stage);
+    this.stage.createDiv({ cls: 'aps-bar is-top' });
+    this.stage.createDiv({ cls: 'aps-bar is-bottom' });
     this.look = look;
     this.applyLook();
   }
@@ -111,7 +115,7 @@ export class StageRenderer {
       return;
     }
     if (pulse.kind === 'flash') {
-      const flash = this.stage.appendChild(this.div('aps-flash'));
+      const flash = this.stage.createDiv({ cls: 'aps-flash' });
       flash.style.background = FLASH_CSS[pulse.color];
       const fade = flash.animate([{ opacity: 0 }, { opacity: 1, offset: 0.12 }, { opacity: 0 }], { duration: FLASH_MS, easing: 'ease-out' });
       fade.onfinish = (): void => flash.remove();
@@ -137,10 +141,6 @@ export class StageRenderer {
     this.stage.remove();
   }
 
-  private div(className: string): HTMLDivElement {
-    return createDiv({ cls: className });
-  }
-
   private applyLook(): void {
     const s = this.stage.style;
     s.setProperty('--aps-height-num', String(this.look.heightPct));
@@ -161,13 +161,12 @@ export class StageRenderer {
   }
 
   private enter(portrait: Portrait, placement: Placement): void {
-    const view = new FigureView('aps-portrait', portrait.path, this.resolveUrl, () => this.duration());
+    const preview = portrait.source && isAtlasCopy(portrait.source) ? portrait.source : null;
+    const view = new FigureView(this.cast, 'aps-portrait', portrait.path, this.resolveUrl, () => this.duration(), preview);
     view.root.dataset.id = portrait.id;
     const shown: Shown = { view, tokenId: portrait.tokenId };
     this.shown.set(portrait.id, shown);
     this.place(shown, portrait, placement);
-    view.root.classList.add('aps-pending');
-    this.cast.appendChild(view.root);
     const style = this.reducedMotion() ? 'fade' : this.look.entrance;
     // Enter once the picture can paint, so it never slides in empty.
     void view.ready().then(() => {

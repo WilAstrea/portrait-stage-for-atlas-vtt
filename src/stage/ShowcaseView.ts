@@ -48,7 +48,7 @@ export class ShowcaseView {
     (showcase?.figures ?? []).forEach((data, index) => {
       let figure = this.figures.get(data.tokenId);
       if (!figure) {
-        figure = new FigureView('aps-turn', data.path, this.resolveUrl, this.duration);
+        figure = new FigureView(this.layer, 'aps-turn', data.path, this.resolveUrl, this.duration);
         figure.root.dataset.side = side;
         this.figures.set(data.tokenId, figure);
         this.enter(figure, side);
@@ -80,8 +80,6 @@ export class ShowcaseView {
   }
 
   private enter(figure: FigureView, side: 'left' | 'right'): void {
-    figure.root.classList.add('aps-pending');
-    this.layer.appendChild(figure.root);
     // Enter once the picture can paint, so it never slides in empty.
     void figure.ready().then(() => {
       if (!figure.root.isConnected) return;

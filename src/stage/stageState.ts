@@ -135,7 +135,7 @@ export const setNote = (state: StageState, id: string, notePath: string | null):
 
 export const setShowHp = (state: StageState, id: string, showHp: boolean): StageState => update(state, id, (p) => ({ ...p, showHp }));
 
-const sameVitals = (a: Vitals | null, b: Vitals | null): boolean => a === b || (a !== null && b !== null && a.current === b.current && a.max === b.max);
+const sameVitals = (a: Vitals | null, b: Vitals | null): boolean => a === b || (a !== null && b !== null && a.current === b.current && a.max === b.max && a.temp === b.temp);
 
 const sameConditions = (a: LiveState['conditions'], b: LiveState['conditions']): boolean =>
   a.length === b.length && a.every((c, i) => c.id === b[i]?.id && c.value === b[i]?.value && c.color === b[i]?.color && c.icon === b[i]?.icon);

@@ -39,7 +39,17 @@ export class AssetManagerEyes {
   observe(doc: Document): void {
     if (this.observers.has(doc)) return;
     const observer = new MutationObserver((mutations) => {
-      if (mutations.some((m) => [...m.addedNodes].some(mayHoldCards))) this.schedule(doc);
+      // Every change anywhere in Obsidian lands here (typing in a note too): look only while no scan is queued.
+      if (this.pending.has(doc)) return;
+      for (const m of mutations) {
+        for (let i = 0; i < m.addedNodes.length; i++) {
+          const node = m.addedNodes[i];
+          if (node && mayHoldCards(node)) {
+            this.schedule(doc);
+            return;
+          }
+        }
+      }
     });
     observer.observe(doc.body, { childList: true, subtree: true });
     this.observers.set(doc, observer);
@@ -137,5 +147,5 @@ function mayHoldCards(node: Node): boolean {
   // `instanceof Element` fails for nodes of another window (a popout), so ask the node what it is.
   if (node.nodeType !== Node.ELEMENT_NODE) return false;
   const el = node as Element;
-  return el.classList.contains(CELL) || el.classList.contains('atlas-asset-card') || el.querySelector(`.${CELL}`) !== null;
+  return el.classList.contains(CELL) || el.classList.contains('atlas-asset-card') || el.getElementsByClassName(CELL).length > 0;
 }

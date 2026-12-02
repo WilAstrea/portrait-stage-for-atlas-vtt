@@ -38,9 +38,12 @@ export interface Portrait {
   readonly conditions: readonly LiveCondition[];
 }
 
+/** A token's health as the stage shows it: what is left of it (for health that fills with damage, the marks not taken). */
 export interface Vitals {
   readonly current: number;
   readonly max: number;
+  /** Temporary hit points on top, 0 for none. */
+  readonly temp: number;
 }
 
 /** What the map tells about a portrait now: its token, its health and conditions, whether it holds the turn. */

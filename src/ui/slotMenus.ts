@@ -1,7 +1,11 @@
 import { Menu } from 'obsidian';
+import { isAtlasCopy } from '../atlas/originals';
 import { t } from '../i18n';
 import type { ConditionDefinition } from '../stage/conditions';
-import type { Portrait } from '../stage/types';
+import type { StageStore } from '../stage/StageStore';
+import { SLOT_COUNT, type Portrait } from '../stage/types';
+import { ImagePickerModal } from './modals';
+import type { App } from 'obsidian';
 
 /** What the slot menus need of the plugin: the map's conditions, and the character's note. */
 export interface SlotMenuHost {
@@ -12,6 +16,13 @@ export interface SlotMenuHost {
   linkNote(portrait: Portrait): void;
   unlinkNote(portrait: Portrait): void;
   openNote(path: string): void;
+}
+
+export interface SlotMenuContext extends SlotMenuHost {
+  readonly app: App;
+  readonly store: StageStore;
+  /** Lets the GM pick the full-quality original of an Atlas token copy. */
+  chooseOriginal(portrait: Portrait): void;
 }
 
 /**
@@ -57,15 +68,39 @@ export function showConditionsMenu(event: MouseEvent, portrait: Portrait, host: 
   menu.showAtMouseEvent(event);
 }
 
-/** The character's note of a portrait: open it, tie the portrait to another, or untie it. */
-export function showNoteMenu(event: MouseEvent, portrait: Portrait, host: SlotMenuHost): void {
+/** Everything else a portrait can do, behind its ⋯ button and a right click: placing, its note, its picture. */
+export function showSlotMenu(event: MouseEvent, portrait: Portrait, ctx: SlotMenuContext): void {
+  const { store } = ctx;
   const menu = new Menu();
-  const note = portrait.notePath;
-  if (note) {
-    menu.addItem((item) => item.setTitle(t('note.linked', { name: note.split('/').pop()?.replace(/\.md$/, '') ?? note })).setIcon('file-text').setDisabled(true));
-    menu.addItem((item) => item.setTitle(t('note.open')).setIcon('arrow-up-right').onClick(() => host.openNote(note)));
+  const add = (icon: string, title: string, onClick: () => void, disabled = false): void =>
+    void menu.addItem((item) => item.setIcon(icon).setTitle(title).setDisabled(disabled).onClick(onClick));
+
+  add(portrait.spotlight ? 'sun-dim' : 'sun', portrait.spotlight ? t('action.spotlightOff') : t('action.spotlightOn'), () => store.spotlight(portrait.id, true));
+  add(portrait.benched ? 'user-check' : 'user-minus', portrait.benched ? t('action.toScene') : t('action.outOfScene'), () => store.bench(portrait.id));
+  menu.addSeparator();
+  add('chevron-left', t('action.left'), () => store.shift(portrait.id, -1), portrait.slot === 0);
+  add('chevron-right', t('action.right'), () => store.shift(portrait.id, 1), portrait.slot === SLOT_COUNT - 1);
+  if (portrait.offsetPct !== 0) {
+    add('locate-fixed', t('action.resetPosition', { n: portrait.offsetPct > 0 ? `+${portrait.offsetPct}` : portrait.offsetPct }), () => store.setOffset(portrait.id, 0));
   }
-  menu.addItem((item) => item.setTitle(t('note.link')).setIcon('link').onClick(() => host.linkNote(portrait)));
-  if (note) menu.addItem((item) => item.setTitle(t('note.unlink')).setIcon('unlink').onClick(() => host.unlinkNote(portrait)));
+  menu.addSeparator();
+  const note = portrait.notePath;
+  if (note) add('arrow-up-right', t('note.open'), () => ctx.openNote(note));
+  add('link', t('note.link'), () => ctx.linkNote(portrait));
+  if (note) add('unlink', t('note.unlink'), () => ctx.unlinkNote(portrait));
+  menu.addSeparator();
+  add('replace', t('action.replace'), () =>
+    new ImagePickerModal(ctx.app, (file) => store.replaceImage(portrait.id, { path: file.path, name: portrait.name, notePath: portrait.notePath })).open(),
+  );
+  if (isAtlasCopy(portrait.path) || portrait.source) add('image-up', t('action.original'), () => ctx.chooseOriginal(portrait));
+  if (portrait.hp) add(portrait.showHp ? 'heart-off' : 'heart', portrait.showHp ? t('action.hideHp') : t('action.showHp'), () => store.setShowHp(portrait.id, !portrait.showHp));
+  menu.addSeparator();
+  menu.addItem((item) =>
+    item
+      .setIcon('x')
+      .setTitle(t('action.remove'))
+      .setWarning(true)
+      .onClick(() => store.remove(portrait.id)),
+  );
   menu.showAtMouseEvent(event);
 }

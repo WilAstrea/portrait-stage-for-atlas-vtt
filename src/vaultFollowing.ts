@@ -1,4 +1,5 @@
-import { debounce, TFile, type Plugin } from 'obsidian';
+import { debounce, TFile, type Plugin, type TAbstractFile } from 'obsidian';
+import { isImageFile } from './images';
 import type { ConditionCatalog } from './atlas/conditionCatalog';
 import type { OriginalFinder } from './atlas/originals';
 import type { SceneLibrary } from './stage/SceneLibrary';
@@ -17,20 +18,22 @@ export interface VaultParts {
 
 /**
  * The stage follows the vault: pictures and notes renamed or deleted, the index of originals, a note naming
- * new art, and Atlas's settings files, where its conditions are defined.
+ * new art, and Atlas's settings files, where its conditions are defined. Started once Obsidian has loaded the
+ * vault: before that, Obsidian reports every file of the vault as created.
  */
 export function followVault(plugin: Plugin, parts: VaultParts): void {
   const { app } = plugin;
   const { store, scenes } = parts;
   const artMayChange = debounce(() => parts.artMayChange(), 1000, true);
-  for (const event of ['create', 'delete', 'rename'] as const) {
-    plugin.registerEvent(
-      app.vault.on(event as 'create', () => {
-        parts.originals.invalidate();
-        artMayChange();
-      }),
-    );
-  }
+  // Only pictures can be originals; other files coming and going change nothing here.
+  const onFile = (file: TAbstractFile): void => {
+    if (!isImageFile(file)) return;
+    parts.originals.invalidate();
+    artMayChange();
+  };
+  plugin.registerEvent(app.vault.on('create', onFile));
+  plugin.registerEvent(app.vault.on('delete', onFile));
+  plugin.registerEvent(app.vault.on('rename', onFile));
   plugin.registerEvent(app.metadataCache.on('changed', () => artMayChange()));
   plugin.registerEvent(
     app.vault.on('modify', (file) => {

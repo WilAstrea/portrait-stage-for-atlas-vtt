@@ -1,31 +1,30 @@
 import type { App } from 'obsidian';
 import { isAtlasCopy } from '../atlas/originals';
 import { t } from '../i18n';
-import { imageFromDrop, imageUrl } from '../images';
+import { imageFromDrop } from '../images';
 import type { StageStore } from '../stage/StageStore';
-import { SLOT_COUNT, type Portrait } from '../stage/types';
-import { ImagePickerModal } from './modals';
-import { iconButton } from './panelParts';
-import { showConditionsMenu, showNoteMenu, type SlotMenuHost } from './slotMenus';
+import type { Portrait } from '../stage/types';
+import { iconButton, withTip } from './panelParts';
+import { showConditionsMenu, showSlotMenu, type SlotMenuContext } from './slotMenus';
+import { naturalHeight, thumbnail } from './thumbnails';
 
 const SCALE_STEP = 5;
-/** A picture shorter than this blurs at the size the stage shows it. */
-const LOW_RES_PX = 700;
+/** A picture shorter than this blurs at the size the stage shows it (a full-height portrait on a 1080 p screen). */
+const LOW_RES_PX = 480;
 /** Carries a portrait dragged between places in the panel. */
 const PORTRAIT_DRAG_TYPE = 'application/x-atlas-portrait-stage';
 
-export interface SlotContext extends SlotMenuHost {
+export interface SlotContext extends SlotMenuContext {
   readonly app: App;
   readonly store: StageStore;
   addImage(path: string, slot?: number): void;
-  /** Lets the GM pick the full-quality original of an Atlas token copy, remembered for the token. */
-  chooseOriginal(portrait: Portrait): void;
 }
 
 /**
  * One place of the stage in the panel. A press on the portrait gives it the spotlight (Shift adds it);
  * "In scene" unticked leaves it grey and lower; a portrait dragged onto another place moves there; an
- * image dropped on an empty place stands there, on a portrait it becomes its image.
+ * image dropped on an empty place stands there, on a portrait it becomes its image. Under it only what is
+ * used all the time (flip, size, conditions); the rest is behind ⋯ and a right click.
  */
 export function drawSlot(grid: HTMLElement, slot: number, portrait: Portrait | undefined, ctx: SlotContext): void {
   const { store } = ctx;
@@ -42,6 +41,10 @@ export function drawSlot(grid: HTMLElement, slot: number, portrait: Portrait | u
   card.toggleClass('is-turn', portrait.turn);
   card.draggable = true;
   card.addEventListener('dragstart', (event) => event.dataTransfer?.setData(PORTRAIT_DRAG_TYPE, portrait.id));
+  card.addEventListener('contextmenu', (event) => {
+    event.preventDefault();
+    showSlotMenu(event, portrait, ctx);
+  });
 
   const inScene = card.createEl('label', { cls: 'aps-in-scene', attr: { 'aria-label': t('view.inScene.desc') } });
   const check = inScene.createEl('input', { attr: { type: 'checkbox' } });
@@ -51,8 +54,8 @@ export function drawSlot(grid: HTMLElement, slot: number, portrait: Portrait | u
 
   const thumb = card.createDiv({ cls: 'aps-thumb', attr: { 'aria-label': t('action.spotlight'), role: 'button', tabindex: '0' } });
   const img = thumb.createEl('img');
-  img.src = imageUrl(ctx.app, portrait.path) ?? '';
   img.draggable = false;
+  thumbnail(ctx.app, portrait.path, img);
   img.toggleClass('is-flipped', portrait.flipped);
   thumb.addEventListener('click', (event) => store.spotlight(portrait.id, event.shiftKey));
   thumb.addEventListener('keydown', (event) => {
@@ -72,16 +75,17 @@ export function drawSlot(grid: HTMLElement, slot: number, portrait: Portrait | u
     });
   };
   if (isAtlasCopy(portrait.path)) lowRes(null);
-  img.addEventListener('load', () => {
-    if (img.naturalHeight > 0 && img.naturalHeight < LOW_RES_PX) lowRes(img.naturalHeight);
+  else void naturalHeight(ctx.app, portrait.path).then((height) => {
+    if (height !== null && height < LOW_RES_PX) lowRes(height);
   });
   card.createDiv({ cls: 'aps-name', text: portrait.name });
   if (portrait.conditions.length > 0) {
     // Its token's conditions, in Atlas's colours: the menu below changes them.
     const dots = card.createDiv({ cls: 'aps-slot-conditions' });
     for (const condition of portrait.conditions) {
-      const dot = dots.createSpan({ cls: 'aps-condition-dot', attr: { 'aria-label': condition.name, title: condition.name } });
+      const dot = dots.createSpan({ cls: 'aps-condition-dot', attr: { 'aria-label': condition.name } });
       dot.style.background = condition.color;
+      withTip(dot, condition.name);
     }
   }
   if (portrait.hp) {
@@ -91,6 +95,7 @@ export function drawSlot(grid: HTMLElement, slot: number, portrait: Portrait | u
       text: `${portrait.turn ? '⚔ ' : ''}${portrait.hp.current}/${portrait.hp.max}`,
       attr: { 'aria-label': portrait.showHp ? t('action.hideHp') : t('action.showHp') },
     });
+    withTip(hp, portrait.showHp ? t('action.hideHp') : t('action.showHp'));
     hp.addEventListener('click', (event) => {
       event.stopPropagation();
       store.setShowHp(portrait.id, !portrait.showHp);
@@ -98,27 +103,13 @@ export function drawSlot(grid: HTMLElement, slot: number, portrait: Portrait | u
   }
 
   const actions = card.createDiv({ cls: 'aps-actions' });
-  iconButton(actions, 'chevron-left', t('action.left'), () => store.shift(portrait.id, -1)).toggleClass('is-disabled', slot === 0);
-  iconButton(actions, 'chevron-right', t('action.right'), () => store.shift(portrait.id, 1)).toggleClass('is-disabled', slot === SLOT_COUNT - 1);
   iconButton(actions, 'flip-horizontal-2', t('action.flip'), () => store.flip(portrait.id));
+  iconButton(actions, 'minus', `${t('action.smaller')} (${portrait.scale}%)`, () => store.resize(portrait.id, portrait.scale - SCALE_STEP));
+  iconButton(actions, 'plus', `${t('action.bigger')} (${portrait.scale}%)`, () => store.resize(portrait.id, portrait.scale + SCALE_STEP));
   const states = iconButton(actions, 'activity', portrait.tokenId ? t('action.conditions') : t('action.conditions.noToken'), (event) => showConditionsMenu(event, portrait, ctx));
   states.toggleClass('is-active', portrait.conditions.length > 0);
   states.toggleClass('is-faint', portrait.tokenId === null);
-  iconButton(actions, portrait.notePath ? 'file-text' : 'file-plus', t('action.note'), (event) => showNoteMenu(event, portrait, ctx)).toggleClass(
-    'is-active',
-    portrait.notePath !== null,
-  );
-  iconButton(actions, 'minus', `${t('action.smaller')} (${portrait.scale}%)`, () => store.resize(portrait.id, portrait.scale - SCALE_STEP));
-  iconButton(actions, 'plus', `${t('action.bigger')} (${portrait.scale}%)`, () => store.resize(portrait.id, portrait.scale + SCALE_STEP));
-  iconButton(actions, 'replace', t('action.replace'), () =>
-    new ImagePickerModal(ctx.app, (file) => store.replaceImage(portrait.id, { path: file.path, name: portrait.name })).open(),
-  );
-  if (portrait.offsetPct !== 0) {
-    iconButton(actions, 'locate-fixed', t('action.resetPosition', { n: portrait.offsetPct > 0 ? `+${portrait.offsetPct}` : portrait.offsetPct }), () =>
-      store.setOffset(portrait.id, 0),
-    );
-  }
-  iconButton(actions, 'x', t('action.remove'), () => store.remove(portrait.id));
+  iconButton(actions, 'more-horizontal', t('action.more'), (event) => showSlotMenu(event, portrait, ctx));
 }
 
 function acceptDrops(card: HTMLElement, slot: number, portrait: Portrait | undefined, ctx: SlotContext): void {

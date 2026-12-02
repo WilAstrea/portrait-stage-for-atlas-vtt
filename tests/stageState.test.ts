@@ -170,20 +170,20 @@ describe('the fight', () => {
     const state = stageOf(2);
     const id = state.portraits[0]!.id;
     const poisoned = { id: 'poisoned', name: 'Poisoned', color: '#22aa22', icon: 'poison' as const, vfx: 'poison' as const };
-    const live = (): Map<string, LiveState> => new Map([[id, { tokenId: 't1', hp: { current: 30, max: 50 }, turn: true, conditions: [poisoned] }]]);
+    const live = (): Map<string, LiveState> => new Map([[id, { tokenId: 't1', hp: { current: 30, max: 50, temp: 0 }, turn: true, conditions: [poisoned] }]]);
     const once = ops.setLive(state, live());
-    expect(once.portraits[0]).toMatchObject({ tokenId: 't1', hp: { current: 30, max: 50 }, turn: true, conditions: [poisoned] });
+    expect(once.portraits[0]).toMatchObject({ tokenId: 't1', hp: { current: 30, max: 50, temp: 0 }, turn: true, conditions: [poisoned] });
     expect(ops.setLive(once, live())).toBe(once);
     for (const field of ['hp', 'tokenId', 'conditions', 'turn']) expect(ops.sceneOf(once)[0]).not.toHaveProperty(field);
   });
 
   it('keeps the turn portrait until the turn or what it shows changes', () => {
     const state = stageOf(1);
-    const figure = { tokenId: 't1', path: 'kakapo.png', name: 'Kakapo', flipped: false, hp: { current: 9, max: 12 }, showHp: true, conditions: [] };
+    const figure = { tokenId: 't1', path: 'kakapo.png', name: 'Kakapo', flipped: false, hp: { current: 9, max: 12, temp: 0 }, showHp: true, conditions: [] };
     const shown = ops.setShowcase(state, { key: 'r1:t1', figures: [figure] });
     expect(shown.showcase?.figures[0]?.name).toBe('Kakapo');
     expect(ops.setShowcase(shown, { key: 'r1:t1', figures: [{ ...figure }] })).toBe(shown);
-    expect(ops.setShowcase(shown, { key: 'r1:t1', figures: [{ ...figure, hp: { current: 4, max: 12 } }] })).not.toBe(shown);
+    expect(ops.setShowcase(shown, { key: 'r1:t1', figures: [{ ...figure, hp: { current: 4, max: 12, temp: 0 } }] })).not.toBe(shown);
     expect(ops.readStage(JSON.parse(JSON.stringify(shown)))?.showcase).toBeNull();
   });
 

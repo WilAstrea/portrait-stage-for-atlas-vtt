@@ -35,31 +35,32 @@ function drawRow(section: HTMLElement, combatant: Combatant, ctx: CombatContext)
   const head = row.createDiv({ cls: 'aps-combatant-head' });
   head.createSpan({ cls: 'aps-combatant-name', text: combatant.hidden ? `${combatant.name} (${t('combat.hidden')})` : combatant.name });
   const hp = combatant.hp;
-  if (!hp) {
-    head.createSpan({ cls: 'aps-muted', text: t('combat.noHp') });
+  const tokenId = combatant.tokenId;
+  if (!hp || !tokenId) {
+    head.createSpan({ cls: 'aps-muted', text: tokenId ? t('combat.noHp') : t('combat.noToken') });
     return;
   }
-  head.createSpan({ cls: 'aps-combatant-hp', text: `${hp.current}/${hp.max}` });
+  head.createSpan({ cls: 'aps-combatant-hp', text: hp.temp > 0 ? `${hp.current}/${hp.max} +${hp.temp}` : `${hp.current}/${hp.max}` });
   const bar = row.createDiv({ cls: 'aps-combatant-bar' });
   const share = hp.max > 0 ? Math.max(0, Math.min(1, hp.current / hp.max)) : 0;
   const fill = bar.createDiv({ cls: 'aps-combatant-fill' });
   fill.style.width = `${share * 100}%`;
-  fill.style.background = share > 0.5 ? '#22c55e' : share > 0.25 ? '#eab308' : '#ef4444';
+  fill.style.background = share > 0.5 ? 'var(--color-green)' : share > 0.25 ? 'var(--color-yellow)' : 'var(--color-red)';
 
   const controls = row.createDiv({ cls: 'aps-combatant-controls' });
   const input = controls.createEl('input', {
     cls: 'aps-combatant-amount',
-    attr: { type: 'number', min: '0', step: '1', placeholder: t('combat.amount'), 'aria-label': t('combat.amount'), 'data-focus-key': `hp-${combatant.tokenId}` },
+    attr: { type: 'number', min: '0', step: '1', placeholder: t('combat.amount'), 'aria-label': t('combat.amount'), 'data-focus-key': `hp-${tokenId}` },
   });
-  input.value = ctx.amounts.get(combatant.tokenId) ?? '';
-  input.addEventListener('input', () => ctx.amounts.set(combatant.tokenId, input.value));
+  input.value = ctx.amounts.get(tokenId) ?? '';
+  input.addEventListener('input', () => ctx.amounts.set(tokenId, input.value));
   const apply = (sign: -1 | 1): void => {
     const amount = Math.floor(Math.abs(Number(input.value)));
     if (!Number.isFinite(amount) || amount === 0) {
       input.focus();
       return;
     }
-    if (ctx.changeHp(combatant.tokenId, sign * amount)) ctx.amounts.delete(combatant.tokenId);
+    if (ctx.changeHp(tokenId, sign * amount)) ctx.amounts.delete(tokenId);
   };
   // Enter deals damage, Shift+Enter heals: the hands stay on the keyboard.
   input.addEventListener('keydown', (event) => {
