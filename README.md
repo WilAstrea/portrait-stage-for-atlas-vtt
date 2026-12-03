@@ -2,6 +2,9 @@
 
 *[Español](README.es.md)*
 
+> [!NOTE]
+> **Every line of this plugin was written with Claude** (Anthropic's AI), directed by someone who doesn't program. It works and is tested, but if you know how to code and can do it better, please do: open an issue, send a pull request or take the idea further in a plugin of your own.
+
 Visual novel portraits for [Atlas VTT](https://community.obsidian.md/plugins/atlas-vtt). Up to six full-body portraits stand over the Atlas player view, with spotlight, transitions and saved scenes. The game system's conditions show on them with their own effects, and in a fight the turn holder steps forward with a health bar the GM can change.
 
 Portrait Stage for Atlas VTT is a community extension. It is not made, endorsed or supported by Atlas VTT or Atlas Online.
@@ -45,12 +48,14 @@ When no map is open, use the ribbon icon or the command to open it in the sideba
 
 **Icons:** the panel's actions and effects are icons; rest the pointer on one to read what it does.
 
+**Tutorial:** the first time, a short tour points at each part of the toolbar and the panel. The **?** in the panel's header shows it again.
+
 <img src="https://raw.githubusercontent.com/WilAstrea/portrait-stage-for-atlas-vtt/main/docs/panel.png" alt="The stage panel inside Atlas" width="320">
 
 **Scenes:** *Save scene* remembers who stands where and how. Load a scene with one click.
 
 **Effects:**
-- Cinema bars
+- Cinema bars (over the picture, as on film: they never shrink anyone)
 - Light rain
 - Map blur
 - Shake
@@ -86,7 +91,7 @@ A portrait shows conditions only when its token is on the map players are shown.
   - It uses the portrait's art, then the character note's art, then the token's original image.
   - Switch it off in the panel's Effects row when the screen is needed for the map.
   - In the settings, you can limit it to the players' side.
-- **Health bar:** a health bar sits under the portrait, with the token's hit points read live from Atlas. It reads the collection's own hit point resource, so health that fills with damage (Daggerheart's marks) shows what is left, and temporary hit points show beside it.
+- **Health bar:** a health bar sits under the portrait, with the token's hit points read live from Atlas. It reads the collection's own hit point resource, so health that fills with damage (Daggerheart's marks) shows what is left, and temporary hit points show beside it. A party character whose token is not on the map shows the health its campaign keeps (Atlas 0.21).
 - **Fight section:** the panel lists the combatants in initiative order, those with no token on the map too. Type an amount and press *Damage* or *Heal*. Enter deals damage, and Shift+Enter heals. Damage spends temporary hit points first.
 - **Combat+ for Atlas VTT:** damage, healing and conditions that Combat+ applies show on the portraits like any others, and the panel writes health the same way Combat+ does.
 - **Blows and healing:** any change of hit points, from the panel or from Atlas, plays on the portrait.
@@ -100,7 +105,8 @@ The character's note in Obsidian ties the portrait, the token and its turn toget
 - **Link a note:** each portrait's note button links it to a note. You can open or unlink the note from the same button.
 - **Finding the token:** with a note linked, the portrait finds its token through the token's *Note* or *Statblock* field in Atlas, even when the picture or the name differ.
 - **Choosing the art:** the note's `retrato` frontmatter field names the full-size art, for example `retrato: "[[Kaelen full body.png]]"`. You can rename this field in the settings.
-  - Without it, the plugin uses `portrait`, `image`, `token` or `token-image`, and then the first image embedded in the note.
+  - Without it, the plugin uses `portrait`, `image`, `token` or `token-image`, and then an image embedded in the note: one named as the whole figure ("fullbody", "cuerpo entero") first, then the first that is not a token or a sheet.
+  - A portrait whose token links no note takes the character note named like it ("Tabaxi Umbra 12" finds "Umbra"), among notes marked as characters by their `tipo` or their folder.
   - The stage, the asset manager's eye and the turn portrait all use this art.
 - **Filling the field:** linking a note that has no `retrato` field fills it in with the portrait's art. This is the only time the plugin writes to your notes.
 

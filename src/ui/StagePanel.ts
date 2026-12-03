@@ -17,6 +17,8 @@ import { drawPreview } from './stagePreview';
 /** What the panel needs of the plugin. */
 export interface PanelHost extends SlotMenuHost {
   readonly store: StageStore;
+  /** Starts the tour of the stage over the panel. */
+  showTutorial(): void;
   readonly scenes: SceneLibrary;
   look(): StageLook;
   /** Calls `listener` when the look changes in the settings. */
@@ -132,6 +134,7 @@ export class StagePanel {
       chooseOriginal: (portrait: Portrait) => host.chooseOriginal(portrait),
       mapConditions: () => host.mapConditions(),
       setCondition: (tokenId: string, conditionId: string, on: boolean) => host.setCondition(tokenId, conditionId, on),
+      setConditionValue: (tokenId: string, conditionId: string, value: number) => host.setConditionValue(tokenId, conditionId, value),
       linkNote: (portrait: Portrait) => host.linkNote(portrait),
       unlinkNote: (portrait: Portrait) => host.unlinkNote(portrait),
       openNote: (path: string) => host.openNote(path),

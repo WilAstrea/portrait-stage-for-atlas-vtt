@@ -1,5 +1,8 @@
 # Portrait Stage for Atlas VTT
 
+> [!NOTE]
+> **Todo el código de este plugin está escrito con Claude** (la IA de Anthropic), dirigido por alguien que no programa. Funciona y está probado, pero si sabes programar y sabes hacerlo mejor, hazlo, por favor: abre una incidencia, manda un pull request o lleva la idea más lejos en un plugin propio.
+
 Extensión comunitaria para [Atlas VTT](https://community.obsidian.md/plugins/atlas-vtt): muestra hasta seis retratos de cuerpo entero sobre la ventana de jugadores de Atlas, al estilo novela visual, con foco, estados del sistema de juego y retrato de turno con vida en combate. No la ha hecho, respaldado ni la mantiene Atlas VTT ni Atlas Online.
 
 ![Tres retratos sobre un mapa de Atlas, uno con el foco entre bandas de cine](https://raw.githubusercontent.com/WilAstrea/portrait-stage-for-atlas-vtt/main/docs/stage-spotlight.jpg)
@@ -39,13 +42,15 @@ La primera vez que se activa aparece un tutorial de ocho pasos. Tras actualizar 
 
 **Combate:** con *Seguir la iniciativa de Atlas* (activado por defecto), cuando pasa el turno el retrato de quien lo tiene recibe el foco, y al terminar el combate se quita.
 - **Retrato de turno** (botón en la fila *Efectos* del panel, y comando): quien tiene el turno aparece grande entre las bandas de cine, a la izquierda (o a la derecha, en los ajustes), con un brillo suave; el resto del escenario se aparta mientras dure el combate. Usa el arte de su retrato si está en escena, el arte de su nota de personaje si no, o el original de su token; si solo tiene la copia pequeña de Atlas, no aparece. En los ajustes eliges su altura y si es para todos o solo para el bando de los jugadores. Apágalo cuando necesites la pantalla para el mapa (por ejemplo, online).
-- **Barra de vida** bajo el retrato (dentro de la banda inferior de cine), con los PG del token leídos en directo de Atlas: verde, ámbar por debajo de la mitad y roja por debajo de un cuarto. En los ajustes eliges cuándo se ve en el escenario (en su turno, siempre en combate o nunca); la pastilla de PG de cada tarjeta la oculta o la muestra.
+- **Barra de vida** bajo el retrato (justo encima de la banda inferior de cine, que tapa los bordes de la imagen sin encoger a nadie), con los PG del token leídos en directo de Atlas (o, para un personaje del grupo sin token en el mapa, los que guarda la campaña): verde, ámbar por debajo de la mitad y roja por debajo de un cuarto. En los ajustes eliges cuándo se ve en el escenario (en su turno, siempre en combate o nunca); la pastilla de PG de cada tarjeta la oculta o la muestra.
 - **Sección Combate** del panel: los combatientes en el orden de la iniciativa (también los que no tienen token en el mapa), con sus PG. Escribe una cantidad y pulsa *Dañar* o *Curar* (Intro daña, Mayús + Intro cura). Se escribe en el token como el control de vida de Atlas y como Combat+: el daño gasta antes los PG temporales, la vida que se llena con el daño (las marcas de Daggerheart) cuenta al revés, y todo queda entre 0 y el máximo. Cualquier cambio de PG, desde aquí o desde Atlas, se ve en el retrato: un destello rojo con su silueta, una sacudida y el número (−8) al recibir daño; un brillo verde con chispas y el número (+5) al curarse.
 
 **Ficha única: nota, retrato y token.** La nota del personaje en Obsidian es el centro:
 - El botón de nota de cada retrato vincula el retrato a una nota (o la abre en otra pestaña, o la desvincula). Con la nota vinculada, el retrato encuentra su token en el mapa por esa nota (el campo *Nota* o *Statblock* del token en Atlas), aunque la imagen o el nombre no coincidan; si no, por el token de la biblioteca, la imagen o el nombre.
-- El campo `retrato` del frontmatter de la nota (el nombre se cambia en los ajustes) dice qué arte se muestra: `retrato: "[[Kaelen cuerpo entero.png]]"`. Si no existe, se usan `portrait`, `image`, `token` o `token-image` (los que lee Atlas al importar), y si no, la primera imagen incrustada en la nota. Al vincular una nota sin `retrato`, el plugin lo rellena con el arte del retrato.
+- El campo `retrato` del frontmatter de la nota (el nombre se cambia en los ajustes) dice qué arte se muestra: `retrato: "[[Kaelen cuerpo entero.png]]"`. Si no existe, se usan `portrait`, `image`, `token` o `token-image` (los que lee Atlas al importar), y si no, una imagen incrustada en la nota: primero la que se llama como la figura entera («fullbody», «cuerpo entero») y si no la primera que no sea un token o una ficha. Un retrato cuyo token no enlaza ninguna nota toma la nota de personaje que se llama como él («Tabaxi Umbra 12» encuentra «Umbra»), entre las notas marcadas como personaje por su `tipo` o su carpeta. Al vincular una nota sin `retrato`, el plugin lo rellena con el arte del retrato.
 - El ojo del gestor de recursos, los protagonistas y el retrato de turno usan ese arte cuando el token apunta a la nota.
+
+**Tutorial:** la primera vez, un recorrido señala cada parte de la barra y del panel. El **?** de la cabecera del panel lo vuelve a mostrar.
 
 **Panel:** las acciones y los efectos son iconos; deja el ratón encima para leer qué hacen. Bajo cada retrato solo están voltear, más pequeño, más grande y estados; lo demás (mover, nota del personaje, cambiar imagen, imagen original, barra de vida, quitar) está en ⋯ o con clic derecho sobre el retrato.
 

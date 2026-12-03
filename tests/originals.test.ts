@@ -38,12 +38,22 @@ describe('partial names', () => {
       ['Assets/Kaelen - cuerpo entero.png', 2_000_000],
       ['Assets/Mapa de Kaelenor.png', 9_000_000],
     ]);
-    // "kaelenor" starts with "kaelen" too, so it is as good a match as the full-body art, and larger:
-    // the GM's own choice settles such cases; an exact name always wins.
+    // "Kaelenor" is another word: the larger map is not taken for the character.
     const finder = new OriginalFinder(vault, () => ({}), () => true);
-    expect(finder.find({ path: 'atlas-vtt/collections/c/tokens/a1.webp', name: 'Kaelen' })?.path).toBeDefined();
+    expect(finder.find({ path: 'atlas-vtt/collections/c/tokens/a1.webp', name: 'Kaelen' })?.path).toBe('Assets/Kaelen - cuerpo entero.png');
     const exact = app([['atlas-vtt/t/a1.webp', 10], ['Assets/Kaelen.png', 500], ['Assets/Kaelen y Brisa en la taberna.png', 9_000]]);
     expect(new OriginalFinder(exact, () => ({}), () => true).find({ path: 'atlas-vtt/t/a1.webp', name: 'Kaelen' })?.path).toBe('Assets/Kaelen.png');
+  });
+
+  it('matches whole words only', () => {
+    const vault = app([
+      ['atlas-vtt/t/u.webp', 10],
+      ['Mapas/Bosque de Penumbra.png', 9_000_000],
+      ['Mapas/Umbral del templo.png', 8_000_000],
+      ['Arte/Retrato de Umbra.png', 600],
+    ]);
+    expect(new OriginalFinder(vault, () => ({}), () => true).find({ path: 'atlas-vtt/t/u.webp', name: 'Umbra' })?.path).toBe('Arte/Retrato de Umbra.png');
+    expect(nameKey('UmbraFullBody2')).toBe(nameKey('umbra full body 2'));
   });
 
   it('never matches short names partially', () => {

@@ -7,6 +7,15 @@
 - A large original from a slow drive no longer delays a portrait: it enters as Atlas's small copy and sharpens once the original has loaded.
 - A cleaner panel: actions and effects are icons with their name on hover; under each portrait only flip, size and conditions, and everything else behind ⋯ or a right click.
 - The stage is built inside the player window's own page, and the asset manager's eye buttons are found again whichever window had the focus at start.
+- The film bars cover the figures as on film instead of shrinking them; health shows just above the lower bar, and conditions stay under the upper one.
+- A new tutorial over the real interface, as Atlas shows its own: a spotlight on each part of the toolbar and the panel, with a card beside it. A "?" in the panel's header brings it back.
+- Exhaustion and other conditions with a level can be raised and lowered from the conditions menu.
+- A party character whose token is not on the map shows the health its Atlas 0.21 campaign keeps.
+- Portraits find their character's note by name when the token links none, and take the note's full-body picture ("fullbody", "cuerpo entero") over the first one it embeds.
+- Art kept whole in a collection's token folder counts as art, not as one of Atlas's small copies.
+- Originals are matched by whole words: "Umbra" no longer finds "Penumbra", nor "Kaelen" a map of "Kaelenor".
+- A picture swapped twice in a row from a slow drive no longer leaves the first one behind the last.
+- New command and setting: Clear the image cache, for a portrait stuck with a wrong picture.
 
 ## 0.6.2
 

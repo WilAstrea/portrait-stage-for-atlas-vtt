@@ -16,6 +16,7 @@ export interface CommandHost extends Plugin {
   bringProtagonists(): Promise<void>;
   saveScene(): void;
   loadScene(scene: SavedScene): void;
+  forgetImages(): void;
 }
 
 /** The command palette's stage commands (each can take a hotkey) and the image file menu. */
@@ -38,6 +39,7 @@ export function registerCommands(host: CommandHost): void {
   command('save-scene', t('command.saveScene'), () => host.saveScene());
   command('load-scene', t('command.loadScene'), () => new ScenePickerModal(host.app, host.scenes.list(), (scene) => host.loadScene(scene)).open());
   command('toggle', t('command.toggle'), () => store.setVisible(!store.get().visible));
+  command('forget-images', t('command.forgetImages'), () => host.forgetImages());
   command('clear-spotlight', t('command.clearSpotlight'), () => store.clearSpotlight());
   for (const additive of [false, true]) {
     for (let slot = 0; slot < SLOT_COUNT; slot++) {

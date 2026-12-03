@@ -8,7 +8,7 @@ export const STAGE_VIEW_TYPE = 'atlas-portrait-stage';
 export class StageView extends ItemView {
   private readonly panel: StagePanel;
 
-  constructor(leaf: WorkspaceLeaf, host: PanelHost) {
+  constructor(leaf: WorkspaceLeaf, private readonly host: PanelHost) {
     super(leaf);
     this.panel = new StagePanel(this.app, host);
   }
@@ -26,6 +26,7 @@ export class StageView extends ItemView {
   }
 
   async onOpen(): Promise<void> {
+    this.addAction('help-circle', t('tour.help'), () => this.host.showTutorial()).addClass('aps-help');
     this.contentEl.addClass('aps-scroll');
     this.panel.mount(this.contentEl.createDiv());
   }

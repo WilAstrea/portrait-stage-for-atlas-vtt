@@ -4,7 +4,8 @@ import type { NewPortrait } from '../stage/stageState';
 import type { StageStore } from '../stage/StageStore';
 import type { LiveState, Portrait, Showcase, ShowcaseFigure } from '../stage/types';
 import { combatants, fightOn, onPlayersSide, tokenName, turnHolders, turnKey, vitalsOf, type AtlasMapState, type AtlasMapStore, type AtlasToken, type Combatant } from './atlasMap';
-import { healthChange } from './health';
+import { partyResources } from './health';
+import { writeCondition, writeConditionValue, writeHp } from './tokenWrites';
 import { sameTag } from './atlasAssets';
 import { ATLAS_VIEW_TYPE } from './atlasView';
 import type { ConditionCatalog } from './conditionCatalog';
@@ -45,7 +46,7 @@ export class AtlasMapLink {
   private summary = '';
   private lastStageKey = '';
   /** What of the map was read last: Atlas's store changes many times a second (the camera, the pointer), the stage reads only these. */
-  private seen: { tokens: unknown; initiative: unknown; mapPath: unknown } | null = null;
+  private seen: { tokens: unknown; initiative: unknown; mapPath: unknown; party: unknown } | null = null;
   /** A read in progress: a read its own writes cause runs once it ends, never inside it. */
   private reading = false;
   private again: boolean | null = null;
@@ -91,9 +92,9 @@ export class AtlasMapLink {
   }
 
   private onMap(state: AtlasMapState): void {
-    const seen = { tokens: state.objects?.tokens, initiative: state.initiative, mapPath: state.mapPath };
+    const seen = { tokens: state.objects?.tokens, initiative: state.initiative, mapPath: state.mapPath, party: state.partyValues };
     const last = this.seen;
-    if (last && last.tokens === seen.tokens && last.initiative === seen.initiative && last.mapPath === seen.mapPath) return;
+    if (last && last.tokens === seen.tokens && last.initiative === seen.initiative && last.mapPath === seen.mapPath && last.party === seen.party) return;
     this.seen = seen;
     this.read(true);
   }
@@ -128,27 +129,17 @@ export class AtlasMapLink {
     return this.catalog.forMap(this.watched?.store.getState().mapPath);
   }
 
-  /**
-   * Damage (negative) or healing on the token's health, as Atlas's own health control and Combat+ write it:
-   * damage takes temporary hit points first; health that fills with damage (Daggerheart's marks) counts up.
-   * Kept between 0 and its maximum. False without a map or health.
-   */
+  /** Damage (negative) or healing on the token's health (`writeHp`). False without a map or health. */
   changeHp(tokenId: string, delta: number): boolean {
-    const state = this.watched?.store.getState();
-    const token = state?.objects?.tokens?.[tokenId];
-    const resources = token ? healthChange(token, this.resources(), delta) : null;
-    if (!state?.updateTokens || !resources) return false;
-    // The whole record, from the token as the store holds it now (`resourceUpdate` in Atlas).
-    state.updateTokens([{ id: tokenId, changes: { resources } }]);
-    return true;
+    return writeHp(this.watched?.store.getState(), tokenId, delta, this.resources());
   }
 
-  /** Gives the token a condition, or takes it off. */
+  setConditionValue(tokenId: string, conditionId: string, value: number): boolean {
+    return writeConditionValue(this.watched?.store.getState(), tokenId, conditionId, value);
+  }
+
   setCondition(tokenId: string, conditionId: string, on: boolean): boolean {
-    const state = this.watched?.store.getState();
-    if (!state?.setTokensCondition || !state.objects?.tokens?.[tokenId]) return false;
-    state.setTokensCondition([tokenId], conditionId, on);
-    return true;
+    return writeCondition(this.watched?.store.getState(), tokenId, conditionId, on);
   }
 
   private atlasPlugin(): AtlasPlugin | null {
@@ -194,7 +185,13 @@ export class AtlasMapLink {
     const shownTokens = new Set<string>();
     for (const portrait of this.stage.get().portraits) {
       const token = this.tokenOf(portrait, tokens);
-      if (!token) continue;
+      if (!token) {
+        // Off the map, a player character still has the health its campaign keeps.
+        const party = fighting && portrait.assetId ? partyResources(map?.partyValues, portrait.assetId) : null;
+        const hp = party ? vitalsOf({ resources: party }, resources) : null;
+        if (hp) live.set(portrait.id, { tokenId: null, hp, turn: false, conditions: [] });
+        continue;
+      }
       shownTokens.add(token.id);
       const turn = holders.has(token.id);
       if (turn) holding.add(portrait.id);

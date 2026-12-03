@@ -13,6 +13,8 @@ export interface SlotMenuHost {
   mapConditions(): readonly ConditionDefinition[];
   /** Gives the token a condition or takes it off, through Atlas's own store (its undo takes it back). */
   setCondition(tokenId: string, conditionId: string, on: boolean): void;
+  /** Sets the level of a valued condition (Exhaustion 3). */
+  setConditionValue(tokenId: string, conditionId: string, value: number): void;
   linkNote(portrait: Portrait): void;
   unlinkNote(portrait: Portrait): void;
   openNote(path: string): void;
@@ -55,6 +57,12 @@ export function showConditionsMenu(event: MouseEvent, portrait: Portrait, host: 
         dot.createSpan({ cls: 'aps-condition-dot' }).style.background = condition.color;
       }
     });
+    // A level to raise or lower, as Atlas's own menu steps it: 0 takes the condition off.
+    if (on && condition.valued && value !== undefined) {
+      menu.addItem((item) => item.setTitle(t('conditions.up', { name: condition.name, n: value + 1 })).setIcon('chevron-up').onClick(() => host.setConditionValue(tokenId, condition.id, value + 1)));
+      menu.addItem((item) => item.setTitle(t('conditions.down', { name: condition.name, n: value - 1 })).setIcon('chevron-down').onClick(() =>
+        value > 1 ? host.setConditionValue(tokenId, condition.id, value - 1) : host.setCondition(tokenId, condition.id, false)));
+    }
   }
   if (carried.size > 0) {
     menu.addSeparator();

@@ -1,11 +1,11 @@
-import { debounce, Notice, Plugin } from 'obsidian';
+import { debounce, Notice, Plugin, TFile } from 'obsidian';
 import { AssetManagerEyes } from './atlas/AssetManagerEyes';
 import { AtlasToolbar } from './atlas/AtlasToolbar';
 import { AtlasAssetResolver } from './atlas/atlasAssets';
 import { AtlasMapLink } from './atlas/AtlasMapLink';
 import type { Combatant } from './atlas/atlasMap';
 import { ConditionCatalog } from './atlas/conditionCatalog';
-import { OriginalFinder } from './atlas/originals';
+import { knowFileSizes, OriginalFinder } from './atlas/originals';
 import { PlayerWindowBridge } from './atlas/PlayerWindowBridge';
 import { t } from './i18n';
 import { imageUrl, isImageFile } from './images';
@@ -21,9 +21,11 @@ import { SceneActions } from './stage/sceneActions';
 import { SceneLibrary } from './stage/SceneLibrary';
 import { StageStore } from './stage/StageStore';
 import { SLOT_COUNT, type Portrait, type SavedScene, type StageLook } from './stage/types';
-import { TOUR_VERSION, TutorialModal } from './ui/TutorialModal';
+import { CoachTour } from './ui/CoachTour';
+import { TOUR_VERSION, tourSteps } from './ui/tourSteps';
 import type { PanelHost } from './ui/StagePanel';
 import { STAGE_VIEW_TYPE, StageView } from './ui/StageView';
+import { forgetThumbnails } from './ui/thumbnails';
 import { followVault } from './vaultFollowing';
 import { watchWorkspace } from './workspaceWatch';
 
@@ -42,10 +44,15 @@ export default class PortraitStagePlugin extends Plugin implements SettingsHost,
   private mapLink!: AtlasMapLink;
   private sceneActions!: SceneActions;
   private readonly lookListeners = new Set<() => void>();
+  private tour: CoachTour | null = null;
   private readonly requestSave = debounce(() => void this.persist(), 400, true);
 
   async onload(): Promise<void> {
     this.data = readData(await this.loadData());
+    knowFileSizes((path) => {
+      const file = this.app.vault.getAbstractFileByPath(path);
+      return file instanceof TFile ? file.stat.size : null;
+    });
     this.store = new StageStore(readStage(this.data.stage), this.data.imagePrefs, () => this.data.look.layout, () => this.requestSave());
     this.scenes = new SceneLibrary(this.data.scenes, () => this.requestSave());
     this.sceneActions = new SceneActions(this.app, this.store, this.scenes);
@@ -119,10 +126,30 @@ export default class PortraitStagePlugin extends Plugin implements SettingsHost,
    */
   private upgradeCopies(): void {
     for (const portrait of this.store.get().portraits) {
+      const note = this.characters.noteFor(portrait);
+      if (note) this.store.setNote(portrait.id, note);
+    }
+    for (const portrait of this.store.get().portraits) {
       const path = this.characters.betterPicture(portrait);
       if (path !== portrait.path) this.store.replaceImage(portrait.id, { path, name: portrait.name, source: portrait.source ?? portrait.path, notePath: portrait.notePath });
     }
     this.scenes.mapPaths((p) => this.characters.betterPicture(p));
+  }
+
+  /**
+   * Forgets the originals found or chosen for Atlas tokens and the panel's small copies, and gives every
+   * portrait on stage made from a token the picture its note or the vault offers now. Saved scenes keep theirs.
+   */
+  forgetImages(): void {
+    this.data.originals = {};
+    this.originals.invalidate();
+    forgetThumbnails();
+    for (const portrait of this.store.get().portraits) {
+      const path = this.characters.freshPicture(portrait);
+      if (path !== portrait.path) this.store.replaceImage(portrait.id, { path, name: portrait.name, source: portrait.source, notePath: portrait.notePath });
+    }
+    this.requestSave();
+    new Notice(t('notice.imagesForgotten'));
   }
 
   playSound(event: SoundEvent): void {
@@ -147,6 +174,10 @@ export default class PortraitStagePlugin extends Plugin implements SettingsHost,
 
   setCondition(tokenId: string, conditionId: string, on: boolean): void {
     if (!this.mapLink.setCondition(tokenId, conditionId, on)) new Notice(t('notice.noMap'));
+  }
+
+  setConditionValue(tokenId: string, conditionId: string, value: number): void {
+    if (!this.mapLink.setConditionValue(tokenId, conditionId, value)) new Notice(t('notice.noMap'));
   }
 
   linkNote(portrait: Portrait): void {
@@ -225,14 +256,18 @@ export default class PortraitStagePlugin extends Plugin implements SettingsHost,
     this.sceneActions.load(scene);
   }
 
+  /** The tour over Atlas's toolbar and the stage panel, as Atlas shows its own; seen once it ends, however. */
   showTutorial(): void {
-    new TutorialModal(this.app, this.data.tutorialVersion, (openPanel) => {
-      if (this.data.tutorialVersion !== TOUR_VERSION) {
-        this.data.tutorialVersion = TOUR_VERSION;
-        this.requestSave();
-      }
-      if (openPanel) void this.openPanel();
-    }).open();
+    if (this.tour) return;
+    const doc = this.app.workspace.containerEl.ownerDocument;
+    const panelOpen = (): boolean => Array.from(doc.querySelectorAll<HTMLElement>('.aps-panel')).some((el) => el.offsetParent !== null);
+    this.tour = new CoachTour(doc, tourSteps(() => this.openPanel(), panelOpen), t('tour.label'), () => {
+      this.tour = null;
+      if (this.data.tutorialVersion === TOUR_VERSION) return;
+      this.data.tutorialVersion = TOUR_VERSION;
+      this.requestSave();
+    });
+    this.tour.start();
   }
 
   settingsChanged(): void {

@@ -36,12 +36,15 @@ export interface AtlasMapState {
   readonly mapPath?: string | null;
   readonly objects?: { readonly tokens?: Readonly<Record<string, AtlasToken>> };
   readonly initiative?: { readonly isActive?: boolean; readonly round?: number; readonly entries?: readonly AtlasEntry[] };
+  /** The played campaign's values of its player characters (Atlas 0.21): their health off the map too. */
+  readonly partyValues?: Readonly<Record<string, unknown>>;
 }
 
 /** The store actions of an Atlas map view the stage calls: the same the token's own controls call. */
 export interface AtlasMapActions {
   updateTokens?(entries: Array<{ id: string; changes: { resources: Record<string, unknown> } }>): void;
   setTokensCondition?(tokenIds: string[], conditionId: string, active: boolean): void;
+  setTokensConditionValue?(tokenIds: string[], conditionId: string, value: number): void;
 }
 
 export interface AtlasMapStore {

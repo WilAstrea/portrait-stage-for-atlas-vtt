@@ -38,7 +38,7 @@ export class CharacterLinks {
 
   /** What the stage shows for a library token (its eye, the protagonists): its note's art, else its original. */
   portraitOf(image: AtlasImage): NewPortrait {
-    const note = this.notes.note(image.notePath);
+    const note = this.notes.note(image.notePath) ?? this.notes.noteByName(image.name);
     return {
       path: (note ? this.notes.artOf(note) : null) ?? this.originals.pathFor(image),
       name: image.name,
@@ -52,7 +52,7 @@ export class CharacterLinks {
   /** What the stage shows for a token on the map, brought in by its turn. */
   tokenPortrait(token: AtlasToken): NewPortrait {
     const name = tokenName(token);
-    const note = this.notes.noteOfToken(token);
+    const note = this.notes.noteOfToken(token) ?? this.notes.noteByName(name);
     const picture = token.imagePath ?? '';
     return {
       path: (note ? this.notes.artOf(note) : null) ?? this.originals.pathFor({ path: picture, name }),
@@ -66,7 +66,7 @@ export class CharacterLinks {
 
   /** The full-size art of a map token for the turn portrait; null when it has only Atlas's small copy. */
   artOf(token: AtlasToken): string | null {
-    const note = this.notes.noteOfToken(token);
+    const note = this.notes.noteOfToken(token) ?? this.notes.noteByName(tokenName(token));
     const art = note ? this.notes.artOf(note) : null;
     if (art) return art;
     if (!token.imagePath) return null;
@@ -77,8 +77,20 @@ export class CharacterLinks {
   /** The note's art for a portrait still showing Atlas's copy, else the original; the path it shows otherwise. */
   betterPicture(portrait: Pick<Portrait, 'path' | 'name' | 'notePath'>): string {
     if (!isAtlasCopy(portrait.path)) return portrait.path;
-    const note = this.notes.note(portrait.notePath);
+    const note = this.notes.note(portrait.notePath) ?? this.notes.noteByName(portrait.name);
     return (note ? this.notes.artOf(note) : null) ?? this.originals.pathFor({ path: portrait.path, name: portrait.name });
+  }
+
+  /** The character note of a portrait that has none yet, found by its name; null when none fits. */
+  noteFor(portrait: Pick<Portrait, 'name' | 'notePath'>): string | null {
+    return portrait.notePath ? null : (this.notes.noteByName(portrait.name)?.path ?? null);
+  }
+
+  /** What a portrait made from an Atlas token shows when nothing is remembered: its note's art, else the original found now. */
+  freshPicture(portrait: Pick<Portrait, 'path' | 'name' | 'notePath' | 'source'>): string {
+    if (!portrait.source) return portrait.path;
+    const note = this.notes.note(portrait.notePath) ?? this.notes.noteByName(portrait.name);
+    return (note ? this.notes.artOf(note) : null) ?? this.originals.pathFor({ path: portrait.source, name: portrait.name });
   }
 
   /**

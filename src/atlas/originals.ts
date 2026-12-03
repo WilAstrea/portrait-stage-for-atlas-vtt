@@ -5,30 +5,64 @@ import type { AtlasImage } from './atlasAssets';
 /** Atlas's own folder: what lies there is Atlas's copy (tokens are cut down to 400 px), never an original. */
 const ATLAS_FOLDER = 'atlas-vtt/';
 
-/** "Kaelen Vey.PNG", "kaelen_vey" and "Káelen-Vey" name the same character. */
-export function nameKey(name: string): string {
+/** The words of a name, without case or accents: "KaelenVey_2" is kaelen, vey, 2. */
+export function nameWords(name: string): string[] {
   return name
     .normalize('NFD')
     .replace(/\p{Diacritic}/gu, '')
+    .replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2')
+    .replace(/(\p{L})(\p{N})|(\p{N})(\p{L})/gu, '$1$3 $2$4')
     .toLowerCase()
-    .replace(/[^\p{Letter}\p{Number}]+/gu, '');
+    .split(/[^\p{Letter}\p{Number}]+/u)
+    .filter((word) => word.length > 0);
 }
 
+/** "Kaelen Vey.PNG", "kaelen_vey" and "Káelen-Vey" name the same character. */
+export const nameKey = (name: string): string => nameWords(name).join('');
+
 const NO_MATCH = 9;
-/** Names shorter than this only ever match exactly: "Ana" must not find "Banana". */
+/** Names shorter than this are found only at the start of another: "Ana" must not find "Mapa de Ana". */
 const MIN_PARTIAL = 4;
 
-/** How well a file's name key matches a token's: 0 the same, 1 one starts with the other, 2 one holds the other. */
-export function matchTier(token: string, file: string): number {
-  if (token === file) return 0;
-  if (Math.min(token.length, file.length) < MIN_PARTIAL) return NO_MATCH;
-  if (file.startsWith(token) || token.startsWith(file)) return 1;
-  if (file.includes(token) || token.includes(file)) return 2;
+const startsWithWords = (long: readonly string[], short: readonly string[]): boolean => short.every((word, i) => long[i] === word);
+
+/**
+ * How well a file's name matches a token's, by whole words: 0 the same, 1 one begins with the other
+ * ("Kaelen - cuerpo entero"), 2 one holds the other ("Retrato de Kaelen"). Never part of a word: "Umbra"
+ * is not "Penumbra", nor "Kaelen" the map of "Kaelenor".
+ */
+export function matchTier(token: readonly string[], file: readonly string[]): number {
+  if (token.length === 0 || file.length === 0) return NO_MATCH;
+  if (token.join('') === file.join('')) return 0;
+  const [short, long] = token.length <= file.length ? [token, file] : [file, token];
+  if (startsWithWords(long, short)) return 1;
+  if (short.join('').length < MIN_PARTIAL) return NO_MATCH;
+  for (let i = 1; i + short.length <= long.length; i++) if (startsWithWords(long.slice(i), short)) return 2;
   return NO_MATCH;
 }
 
-/** Whether `path` is an image Atlas made (a token's 400 px copy). */
-export const isAtlasCopy = (path: string): boolean => path.startsWith(ATLAS_FOLDER);
+/** Atlas's own copies of pictures it imports: never originals. */
+const ATLAS_ASSETS = 'atlas-vtt/assets/';
+/**
+ * Atlas cuts the tokens it makes down to 400 px (a few hundred KB at most); a picture in Atlas's folder
+ * larger than this was put there whole, by hand (a collection's token folder kept as the art's home).
+ */
+const COPY_MAX_BYTES = 700_000;
+
+let sizeOf: (path: string) => number | null = () => null;
+
+/** How `isAtlasCopy` learns a file's size: the vault, once the plugin has loaded. */
+export function knowFileSizes(lookup: (path: string) => number | null): void {
+  sizeOf = lookup;
+}
+
+/** Whether `path` is a small copy Atlas made of a picture (a token cut down to 400 px), not art of its own. */
+export function isAtlasCopy(path: string): boolean {
+  if (!path.startsWith(ATLAS_FOLDER)) return false;
+  if (path.startsWith(ATLAS_ASSETS)) return true;
+  const size = sizeOf(path);
+  return size === null || size < COPY_MAX_BYTES;
+}
 
 /**
  * Finds the full-quality picture behind an Atlas token. Atlas keeps only a copy cut down to 400 px of
@@ -36,7 +70,7 @@ export const isAtlasCopy = (path: string): boolean => path.startsWith(ATLAS_FOLD
  * the vault under the character's name. The GM's own choice (`linked`) comes first.
  */
 export class OriginalFinder {
-  private index: Map<string, TFile[]> | null = null;
+  private index: Array<{ file: TFile; words: string[] }> | null = null;
   /** Answers already found, until the vault changes: the map asks for the same tokens many times. */
   private readonly found = new Map<string, string>();
 
@@ -74,31 +108,24 @@ export class OriginalFinder {
   find(image: Pick<AtlasImage, 'path' | 'name'>): TFile | null {
     const copy = this.app.vault.getAbstractFileByPath(image.path);
     const copySize = copy instanceof TFile ? copy.stat.size : 0;
-    const wanted = [...new Set([nameKey(image.name), nameKey(image.path.split('/').pop()?.replace(/\.[^.]+$/, '') ?? '')])].filter((k) => k.length > 0);
+    const wanted = [nameWords(image.name), nameWords(image.path.split('/').pop()?.replace(/\.[^.]+$/, '') ?? '')].filter((w) => w.length > 0);
     let best: { file: TFile; tier: number } | null = null;
-    for (const [key, files] of this.files()) {
-      const tier = Math.min(...wanted.map((w) => matchTier(w, key)));
+    for (const { file, words } of this.files()) {
+      if (file.stat.size <= copySize) continue;
+      const tier = Math.min(...wanted.map((w) => matchTier(w, words)));
       if (tier === NO_MATCH) continue;
-      for (const file of files) {
-        if (file.stat.size <= copySize) continue;
-        if (!best || tier < best.tier || (tier === best.tier && file.stat.size > best.file.stat.size)) best = { file, tier };
-      }
+      if (!best || tier < best.tier || (tier === best.tier && file.stat.size > best.file.stat.size)) best = { file, tier };
     }
     return best?.file ?? null;
   }
 
-  private files(): Map<string, TFile[]> {
+  private files(): Array<{ file: TFile; words: string[] }> {
     if (this.index) return this.index;
-    const index = new Map<string, TFile[]>();
-    for (const file of this.app.vault.getFiles()) {
-      if (isAtlasCopy(file.path) || !isImageFile(file)) continue;
-      const key = nameKey(file.basename);
-      if (!key) continue;
-      const list = index.get(key);
-      if (list) list.push(file);
-      else index.set(key, [file]);
-    }
-    this.index = index;
-    return index;
+    this.index = this.app.vault
+      .getFiles()
+      .filter((file) => !isAtlasCopy(file.path) && isImageFile(file))
+      .map((file) => ({ file, words: nameWords(file.basename) }))
+      .filter((entry) => entry.words.length > 0);
+    return this.index;
   }
 }

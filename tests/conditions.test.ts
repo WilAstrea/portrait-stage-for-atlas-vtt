@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dominant, liveConditions, vfxOf } from '../src/stage/conditions';
+import { isConditionIcon } from '../src/stage/conditionIcons';
 
 describe('what a condition alludes to', () => {
   it('reads Atlas’s glyph first, shared by every system', () => {
@@ -37,5 +38,22 @@ describe('a token’s conditions', () => {
   it('shows the most telling one: stone over poison', () => {
     expect(dominant(liveConditions(['p', 's'], {}, defs))?.id).toBe('s');
     expect(dominant([])).toBeNull();
+  });
+});
+
+describe('D&D 5e as Atlas 0.21 defines it', () => {
+  // The collection's own list (`settings.conditions` of collection.json), from Atlas's dnd5e preset.
+  const FIVE_E: Array<[string, string, string]> = [
+    ['Blinded', 'blindfold', 'blind'], ['Charmed', 'heart', 'charm'], ['Deafened', 'hearing-disabled', 'deaf'],
+    ['Exhaustion', 'tired-eye', 'exhaust'], ['Frightened', 'terror', 'fear'], ['Grappled', 'grab', 'restrain'],
+    ['Incapacitated', 'knockout', 'stun'], ['Invisible', 'invisible', 'invisible'], ['Paralyzed', 'frozen-body', 'frozen'],
+    ['Petrified', 'stoned-skull', 'stone'], ['Poisoned', 'poison', 'poison'], ['Prone', 'foot-trip', 'prone'],
+    ['Restrained', 'imprisoned', 'restrain'], ['Stunned', 'knocked-out-stars', 'stun'], ['Unconscious', 'sleepy', 'sleep'],
+  ];
+  it('gives each of the 15 conditions its own effect and Atlas’s glyph', () => {
+    for (const [name, icon, vfx] of FIVE_E) {
+      expect(vfxOf({ name, icon }), name).toBe(vfx);
+      expect(isConditionIcon(icon), icon).toBe(true);
+    }
   });
 });

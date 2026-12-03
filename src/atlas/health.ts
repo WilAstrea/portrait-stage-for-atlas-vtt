@@ -58,6 +58,27 @@ export function vitalsOf(token: { readonly resources?: Resources }, definitions:
  * them: damage takes temporary hit points first; health that fills with damage (Daggerheart's marks) counts
  * up. Kept between 0 and its maximum. Null when the token has no health or nothing changes.
  */
+/**
+ * The resources the played campaign keeps for the player character `characterId` (`partyValues` in Atlas
+ * 0.21, by `JSON.stringify([campaignId, characterId, resourceKey])`), as a token's `resources` record:
+ * what the character has whether its token is on the map or not. Null when the campaign keeps none.
+ */
+export function partyResources(values: Readonly<Record<string, unknown>> | undefined, characterId: string): Resources | null {
+  const resources: Record<string, { current: number; max: number }> = {};
+  for (const [key, value] of Object.entries(values ?? {})) {
+    let parts: unknown;
+    try {
+      parts = JSON.parse(key);
+    } catch {
+      continue;
+    }
+    if (!Array.isArray(parts) || parts[1] !== characterId || typeof parts[2] !== 'string') continue;
+    const { current, max } = (value ?? {}) as { current?: unknown; max?: unknown };
+    if (typeof current === 'number' && typeof max === 'number') resources[parts[2]] = { current, max };
+  }
+  return Object.keys(resources).length > 0 ? resources : null;
+}
+
 export function healthChange(token: { readonly resources?: Resources }, definitions: readonly ResourceDefinition[], delta: number): Record<string, unknown> | null {
   const resources: Record<string, { current?: unknown; max?: unknown } | undefined> = { ...(token.resources ?? {}) };
   const hp = hpResourceOf(resources, definitions);

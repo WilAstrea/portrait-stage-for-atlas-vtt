@@ -9,6 +9,7 @@ export interface SettingsHost extends Plugin {
   /** Saves and passes the new look and switches to whoever draws them. */
   settingsChanged(): void;
   showTutorial(): void;
+  forgetImages(): void;
   playSound(event: SoundEvent): void;
 }
 
@@ -57,6 +58,11 @@ export class StageSettingTab extends PluginSettingTab {
       { type: 'group', heading: t('settings.notes'), items: [this.text('data.portraitField', 'settings.portraitField')] },
       { type: 'group', heading: t('settings.fight'), items: this.fightItems() },
       { type: 'group', heading: t('settings.sounds'), items: this.soundItems() },
+      {
+        name: t('settings.forgetImages'),
+        desc: t('settings.forgetImages.desc'),
+        action: () => this.host.forgetImages(),
+      },
       {
         name: t('settings.tour'),
         desc: t('settings.tour.desc'),

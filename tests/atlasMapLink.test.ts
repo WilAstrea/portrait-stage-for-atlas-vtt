@@ -214,3 +214,26 @@ describe('following Atlas initiative', () => {
     expect(byName('Goblin')).toMatchObject({ spotlight: true, tokenId: 't3' });
   });
 });
+
+describe('Atlas 0.21 player characters', () => {
+  it('shows a portrait whose token is off the map with the health its campaign keeps', () => {
+    const { atlas, store } = setup();
+    store.add({ path: 'Assets/Umbra.png', name: 'Umbra', assetId: 'a-umbra' });
+    const umbra = () => store.get().portraits.find((p) => p.name === 'Umbra')!;
+    atlas.set({
+      partyValues: { [JSON.stringify(['camp', 'a-umbra', 'hp'])]: { current: 9, max: 33 }, [JSON.stringify(['camp', 'other', 'hp'])]: { current: 1, max: 2 } },
+      initiative: fight('t1'),
+    });
+    expect(umbra()).toMatchObject({ tokenId: null, hp: { current: 9, max: 33, temp: 0 } });
+  });
+
+  it('steps a valued condition with Atlas’s own action', () => {
+    const { atlas, link } = setup();
+    const calls: unknown[] = [];
+    const state = (atlas.app as unknown as { workspace: { getMostRecentLeaf(): { view: { atlasStore: { getState(): Record<string, unknown> } } } } }).workspace.getMostRecentLeaf().view.atlasStore;
+    const original = state.getState;
+    state.getState = () => ({ ...original(), setTokensConditionValue: (...args: unknown[]) => calls.push(args) });
+    expect(link.setConditionValue('t1', 'frightened', 2)).toBe(true);
+    expect(calls).toEqual([[['t1'], 'frightened', 2]]);
+  });
+});

@@ -59,6 +59,12 @@ function smallCopy(url: string): Promise<Made | null> {
   return job;
 }
 
+/** Drops every small copy made so far: the next draw makes them again from the files. */
+export function forgetThumbnails(): void {
+  for (const job of made.values()) void job.then((small) => small?.url.startsWith('blob:') && URL.revokeObjectURL(small.url));
+  made.clear();
+}
+
 /** Shows the picture at `path` small in `img`, from a copy made once; a failed copy shows the picture itself. */
 export function thumbnail(app: App, path: string, img: HTMLImageElement): void {
   const url = imageUrl(app, path);

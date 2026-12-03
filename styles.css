@@ -94,33 +94,6 @@
 .aps-actions .aps-icon svg { width: 14px; height: 14px; }
 
 /* ── First-run tutorial ──────────────────────────────────────────────── */
-.aps-tour { width: min(520px, 92vw); }
-.aps-tour-step { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; min-height: 290px; }
-.aps-tour-icon {
-  display: flex; align-items: center; justify-content: center;
-  width: 56px; height: 56px; border-radius: 999px;
-  background: color-mix(in oklch, var(--interactive-accent) 18%, transparent);
-  color: var(--interactive-accent);
-}
-.aps-tour-icon svg { width: 28px; height: 28px; }
-.aps-tour-step h3 { margin: 4px 0 0; display: flex; align-items: center; gap: 8px; }
-.aps-tour-new {
-  padding: 1px 8px;
-  border-radius: 999px;
-  background: var(--interactive-accent);
-  color: var(--text-on-accent);
-  font-size: var(--font-ui-smaller);
-  font-weight: var(--font-semibold);
-}
-.aps-tour-step ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; color: var(--text-muted); }
-.aps-tour-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 16px; }
-.aps-tour-dots { display: flex; gap: 6px; }
-.aps-tour-dot.aps-tour-dot {
-  width: 8px; height: 8px; min-height: 0; padding: 0; border: none; border-radius: 999px; box-shadow: none;
-  background: var(--background-modifier-border); cursor: pointer;
-}
-.aps-tour-dot.is-current { background: var(--interactive-accent); width: 20px; }
-.aps-tour-buttons { display: flex; gap: 8px; }
 
 /* ── Panel: main actions, "In scene", saved scenes ───────────────────── */
 .aps-main-actions { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -207,6 +180,7 @@
   font-weight: var(--font-semibold);
   font-size: var(--font-ui-medium);
 }
+.aps-atlas-panel-header > span:first-child { flex: 1; }
 .aps-atlas-panel-body { overflow-y: auto; min-height: 0; }
 
 /* ── Stage in small: place portraits by hand ──────────────────────────── */
@@ -435,8 +409,8 @@
   left: 0;
   right: 0;
   height: 11%;
-  /* Under the figures: their health bars and badges stand on the bars, as captions do. */
-  z-index: 2;
+  /* Over the figures, as on film; the turn portrait stands between the bars, above them. */
+  z-index: 4;
   background: #000;
   transition: transform calc(var(--aps-duration, 450ms) * 1.5) var(--aps-ease);
 }
@@ -462,9 +436,9 @@
 @keyframes aps-rain-near { to { background-position: 0 480px; } }
 @media (prefers-reduced-motion: reduce) { .aps-rain-far, .aps-rain-near { animation-duration: 6s; } }
 .aps-portrait {
-  --aps-h: calc(var(--aps-height-num, 82) * var(--aps-scale, 1) * var(--aps-frame, 1) * 1cqh);
+  --aps-h: calc(var(--aps-height-num, 82) * var(--aps-scale, 1) * 1cqh);
   position: absolute;
-  bottom: calc(var(--aps-bottom, 0%) + var(--aps-frame-bottom, 0%));
+  bottom: var(--aps-bottom, 0%);
   height: var(--aps-h);
   /* Width from the picture's own proportions, never from the room left to the stage's edge. */
   width: calc(var(--aps-h) * var(--aps-ratio, .5));
@@ -472,10 +446,13 @@
   transition: left var(--aps-duration, 450ms) var(--aps-ease), height calc(var(--aps-duration, 450ms) * 1.5) var(--aps-ease),
     width calc(var(--aps-duration, 450ms) * 1.5) var(--aps-ease), bottom calc(var(--aps-duration, 450ms) * 1.5) var(--aps-ease);
 }
-/* With the film bars, everyone fits the frame between them: feet on the lower bar, heads under the upper. */
-.aps-stage.is-cinema { --aps-frame: .78; --aps-frame-bottom: 11%; }
+/* The film bars cover the figures as they stand, never shrink them; their health shows just above the lower bar. */
+.aps-stage.is-cinema .aps-portrait .aps-hp { top: auto; bottom: calc((12.4 - var(--aps-bottom-num, 0)) * 1cqh); }
+/* Conditions stay under the upper bar, even over a tall figure's head. */
+.aps-stage.is-cinema .aps-portrait .aps-badges { bottom: min(calc(100% + 1cqh), calc((83.4 - var(--aps-bottom-num, 0)) * 1cqh)); }
+.aps-stage.is-cinema .aps-portrait.is-spotlight .aps-badges { bottom: min(calc(104% + 1cqh), calc((83.4 - var(--aps-bottom-num, 0)) * 1cqh)); }
 /* The turn portrait: whoever holds the turn, alone, large and lit between the bars; the stage steps aside. */
-.aps-showcase { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.aps-showcase { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
 .aps-showcase-shade {
   position: absolute;
   inset: 0;
@@ -671,7 +648,7 @@
 }
 @keyframes aps-badge-in { from { opacity: 0; transform: scale(.4); } }
 
-/* Health under the figure: inside the lower film bar when the bars show, over its feet otherwise. */
+/* Health under the figure: over its feet, or just above the lower film bar when the bars show. */
 .aps-hp {
   position: absolute;
   left: 50%;
@@ -738,3 +715,73 @@
 }
 .aps-float.is-damage { color: #ff4d4d; }
 .aps-float.is-heal { color: #5dff8a; }
+
+/* ── The tour, as Atlas shows its own: a spotlight on the real interface, a card beside it ── */
+.aps-coach { position: fixed; inset: 0; z-index: var(--layer-notice, 60); pointer-events: auto; }
+/* One spotlight for the whole tour: it glides from target to target and closes to a point where a step has none. */
+.aps-coach-spotlight {
+  position: fixed;
+  border: 2px solid var(--interactive-accent);
+  border-radius: var(--radius-m);
+  box-shadow: 0 0 0 100vmax var(--background-modifier-cover, rgba(0, 0, 0, .5));
+  pointer-events: none;
+  transition-property: left, top, width, height, border-color;
+  transition-duration: 300ms;
+  transition-timing-function: ease-in-out;
+}
+.aps-coach-spotlight.is-none { border-color: transparent; }
+.aps-coach-card {
+  position: fixed;
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  color: var(--text-normal);
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-l);
+  box-shadow: var(--shadow-l);
+  padding: var(--size-4-4);
+  transition: left 300ms ease-in-out, top 300ms ease-in-out;
+  animation: aps-coach-card-in 300ms ease-out;
+}
+.aps-coach-card h3 { margin: 0 0 var(--size-4-2); font-size: var(--font-ui-medium); font-weight: var(--font-semibold); }
+.aps-coach-card p { margin: 0 0 var(--size-4-3); font-size: var(--font-ui-small); line-height: 1.5; color: var(--text-muted); text-wrap: pretty; }
+/* Each step's text settles in as the card moves to it. */
+.aps-coach-step { animation: aps-coach-step-in 200ms ease-out; }
+.aps-coach-step > :last-child { margin-bottom: 0; }
+@keyframes aps-coach-card-in { from { opacity: 0; transform: translateY(6px) scale(.98); } }
+@keyframes aps-coach-step-in { from { opacity: 0; transform: translateY(4px); } }
+@media (prefers-reduced-motion: reduce) {
+  .aps-coach-spotlight, .aps-coach-card { transition: none; }
+  .aps-coach-card, .aps-coach-step { animation: none; }
+}
+.aps-coach-eyebrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--size-4-2);
+  margin-bottom: var(--size-4-2);
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+.aps-coach-progress { display: flex; gap: var(--size-2-2); }
+.aps-coach-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--background-modifier-border);
+  transition: width 200ms ease-out, background-color 200ms ease;
+}
+.aps-coach-dot.is-done { background: var(--text-faint); }
+.aps-coach-dot.is-current { width: 16px; background: var(--interactive-accent); }
+.aps-coach-keys { display: flex; flex-wrap: wrap; gap: var(--size-2-2); }
+.aps-coach-keys kbd {
+  padding: 2px 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-bottom-width: 2px;
+  border-radius: var(--radius-s);
+  background: var(--background-secondary);
+  font-size: var(--font-ui-smaller);
+}
+.aps-coach-actions, .aps-coach-actions-end { display: flex; align-items: center; gap: var(--size-4-2); }
+.aps-coach-actions { justify-content: space-between; margin-top: var(--size-4-4); }
+.aps-coach-actions-end { margin-left: auto; }

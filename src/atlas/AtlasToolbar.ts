@@ -141,6 +141,9 @@ export class AtlasToolbar {
     }
     const header = el.createDiv({ cls: 'aps-atlas-panel-header' });
     header.createSpan({ text: t('view.title') });
+    const help = header.createEl('button', { cls: 'clickable-icon aps-icon aps-help', attr: { 'aria-label': t('tour.help') } });
+    setIcon(help, 'help-circle');
+    help.addEventListener('click', () => this.host.showTutorial());
     const close = header.createEl('button', { cls: 'clickable-icon aps-icon', attr: { 'aria-label': t('common.close') } });
     setIcon(close, 'x');
     close.addEventListener('click', () => this.close(entry));

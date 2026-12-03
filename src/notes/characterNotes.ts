@@ -1,9 +1,17 @@
 import { TFile, type App } from 'obsidian';
-import { isAtlasCopy } from '../atlas/originals';
+import { isAtlasCopy, matchTier, nameWords } from '../atlas/originals';
 import { isImageFile } from '../images';
 
 /** What a character's note may name its art by, besides the stage's own field: Atlas's statblock image fields. */
 const STATBLOCK_IMAGE_FIELDS = ['image', 'token', 'token-image'] as const;
+
+/** Words that name a picture of the whole figure: what the stage wants of a note's pictures. */
+const FULL_BODY = /full[\s_-]*body|cuerpo[\s_-]*entero|fullbody|full[\s_-]*length/i;
+/** Pictures of a character that are not its figure: the token, the sheet, its layers. */
+const NOT_FIGURE = /token|ficha|sheet|capas|layers|detras|fondo|background|\d{2,3}px|^\D*\d{2}$/i;
+
+/** What marks a note as a character's: its kind in the frontmatter, or the folder it lives in. */
+const CHARACTER_KIND = /protagonista|personaje|pnj|npc|character|criatura|monst|villan|aliad/i;
 
 /** A link as frontmatter writes it: `[[Kaelen.png]]`, `![[Kaelen.png|300]]`, a path, or a list of those. */
 function linkText(value: unknown): string | null {
@@ -34,9 +42,35 @@ export class CharacterNotes {
   }
 
   /**
+   * The character note named like `name` ("Tabaxi Umbra 12" finds "Umbra"), by whole words, among notes
+   * marked as characters (`tipo`, `type` or `atlas-type` in the frontmatter, or a folder like
+   * "Protagonistas"). Null when none matches, or when two match equally well.
+   */
+  noteByName(name: string): TFile | null {
+    const wanted = nameWords(name);
+    if (wanted.length === 0) return null;
+    let best: { note: TFile; tier: number } | null = null;
+    let tied = false;
+    for (const note of this.app.vault.getMarkdownFiles()) {
+      const tier = matchTier(wanted, nameWords(note.basename));
+      if (tier > 2 || (best && tier > best.tier) || !this.isCharacter(note)) continue;
+      tied = best !== null && tier === best.tier;
+      if (!tied) best = { note, tier };
+    }
+    return tied ? null : (best?.note ?? null);
+  }
+
+  private isCharacter(note: TFile): boolean {
+    const frontmatter = this.app.metadataCache.getFileCache(note)?.frontmatter ?? {};
+    const kind = [frontmatter.tipo, frontmatter.type, frontmatter['atlas-type']].filter((v) => typeof v === 'string').join(' ');
+    return CHARACTER_KIND.test(kind) || CHARACTER_KIND.test(note.parent?.path ?? '');
+  }
+
+  /**
    * The full-size art a note names for its character: the stage's field (`retrato` by default), else a
-   * statblock image field that is not Atlas's token copy, else the first image the note embeds (the
-   * picture in its character sheet). Null when it names none.
+   * statblock image field that is not Atlas's token copy, else among the images the note embeds (its
+   * character sheet's pictures) one named as the whole figure ("fullbody", "cuerpo entero"), else the
+   * first that is not a token or a sheet. Null when it names none.
    */
   artOf(note: TFile): string | null {
     const cache = this.app.metadataCache.getFileCache(note);
@@ -45,11 +79,11 @@ export class CharacterNotes {
       const image = this.resolve(linkText(frontmatter[field]), note);
       if (image && !isAtlasCopy(image.path)) return image.path;
     }
-    for (const embed of cache?.embeds ?? []) {
-      const image = this.resolve(embed.link, note);
-      if (image && !isAtlasCopy(image.path)) return image.path;
-    }
-    return null;
+    const pictures = (cache?.embeds ?? [])
+      .map((embed) => this.resolve(embed.link, note))
+      .filter((image): image is TFile => image !== null && !isAtlasCopy(image.path));
+    const figure = pictures.find((image) => FULL_BODY.test(image.basename)) ?? pictures.find((image) => !NOT_FIGURE.test(image.basename)) ?? pictures[0];
+    return figure?.path ?? null;
   }
 
   /**

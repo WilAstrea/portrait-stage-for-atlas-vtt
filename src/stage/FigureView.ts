@@ -111,6 +111,8 @@ export class FigureView {
     );
     const previewUrl = this.preview && this.preview !== this.path ? this.resolveUrl(this.preview) : null;
     const quick = previewUrl ? await Promise.race([loaded, wait(PREVIEW_AFTER_MS).then(() => null)]) : await loaded;
+    // Another picture was asked for meanwhile: it takes over on its own.
+    if (this.image !== full) return;
     if (quick !== null || !previewUrl) {
       this.setRatio(full);
       return;
@@ -120,13 +122,14 @@ export class FigureView {
     const small = this.makeImage(this.preview as string);
     this.image = small;
     await small.decode().catch(() => undefined);
+    if (this.image !== small) return;
     this.setRatio(small);
     void loaded.then((ok) => {
       if (!ok || this.image !== small) return;
       this.image = full;
       this.setRatio(full);
       full.classList.remove('aps-pending');
-      full.animate([{ opacity: 0 }, { opacity: 1 }], { duration: this.duration(), easing: 'ease' }).onfinish = (): void => small.remove();
+      this.fadeIn(full);
     });
   }
 
@@ -143,20 +146,34 @@ export class FigureView {
   setImage(path: string): void {
     if (path === this.path) return;
     this.path = path;
-    // An original still loading behind its small copy is not wanted any more.
+    // A picture still loading is not wanted any more.
     this.figure.querySelectorAll('img.aps-pending').forEach((img) => img.remove());
-    const old = this.image;
     const incoming = this.makeImage(path);
     incoming.classList.add('aps-pending');
     this.image = incoming;
     void incoming.decode().catch(() => undefined).then(() => {
+      // Pictures load in any order from a slow drive: a later choice must not end up under an earlier one.
+      if (this.image !== incoming) {
+        incoming.remove();
+        return;
+      }
       this.setRatio(incoming);
       this.setMask(path);
       incoming.classList.remove('aps-pending');
-      const fade = incoming.animate([{ opacity: 0 }, { opacity: 1 }], { duration: this.duration(), easing: 'ease' });
-      fade.onfinish = (): void => old.remove();
+      this.fadeIn(incoming);
     });
   }
+
+  /** Shows `image` over the pictures before it, then removes them all: none may stay behind a transparent figure. */
+  private fadeIn(image: HTMLImageElement): void {
+    const clear = (): void => this.figure.querySelectorAll('img').forEach((img) => {
+      if (img !== image) img.remove();
+    });
+    const fade = image.animate([{ opacity: 0 }, { opacity: 1 }], { duration: this.duration(), easing: 'ease' });
+    fade.onfinish = clear;
+    fade.oncancel = clear;
+  }
+
 
   /** Atlas's badges over the figure, and the effect of its conditions on it. */
   setConditions(conditions: readonly LiveCondition[]): void {

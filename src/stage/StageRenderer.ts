@@ -145,6 +145,7 @@ export class StageRenderer {
     const s = this.stage.style;
     s.setProperty('--aps-height-num', String(this.look.heightPct));
     s.setProperty('--aps-bottom', `${this.look.bottomPct}%`);
+    s.setProperty('--aps-bottom-num', String(this.look.bottomPct));
     s.setProperty('--aps-dim', String(this.look.dimPct / 100));
     s.setProperty('--aps-duration', `${this.duration()}ms`);
     s.setProperty('--aps-bench-drop', `${this.look.benchDropPct}%`);
