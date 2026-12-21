@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.1
+
+- Fixed: a picture named only after a kind of character ("mediano.jpeg", "hobbit.png") was taken as the original of every token that begins with that word ("Mediano Juan", "Mediano Esmeralda"…), so the eye button showed the same portrait for all of them. A lone word at the start of a longer name no longer counts as a match; "Aiden.png" still finds "Aiden Fullbody".
+
 ## 0.7.0
 
 - Works with Atlas VTT 0.21 and with Combat+ for Atlas VTT: health is read from the collection's own hit point resource (Daggerheart's marks count the other way), damage spends temporary hit points first, and fights list combatants with no token on the map.

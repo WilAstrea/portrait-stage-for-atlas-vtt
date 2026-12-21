@@ -26,6 +26,9 @@ const MIN_PARTIAL = 4;
 
 const startsWithWords = (long: readonly string[], short: readonly string[]): boolean => short.every((word, i) => long[i] === word);
 
+/** Words that only say which picture of a character it is ("Aiden Fullbody", "Umbra 12"), never who it is. */
+const VARIANT_WORD = /^(\d+|full|body|fullbody|cuerpo|entero|token|retrato|portrait|ficha|sheet|arte|art|imagen|image|copia|copy|v\d+)$/;
+
 /**
  * How well a file's name matches a token's, by whole words: 0 the same, 1 one begins with the other
  * ("Kaelen - cuerpo entero"), 2 one holds the other ("Retrato de Kaelen"). Never part of a word: "Umbra"
@@ -35,7 +38,12 @@ export function matchTier(token: readonly string[], file: readonly string[]): nu
   if (token.length === 0 || file.length === 0) return NO_MATCH;
   if (token.join('') === file.join('')) return 0;
   const [short, long] = token.length <= file.length ? [token, file] : [file, token];
-  if (startsWithWords(long, short)) return 1;
+  if (startsWithWords(long, short)) {
+    // A lone word that heads a longer name is usually a kind, not a character: "mediano" is not the original
+    // of "Mediano Juan" nor of "Mediano Esmeralda". It still names "Aiden Fullbody" and "Umbra 2".
+    const kindOnly = short === file && short.length === 1 && !long.slice(1).every((word) => VARIANT_WORD.test(word));
+    return kindOnly ? NO_MATCH : 1;
+  }
   if (short.join('').length < MIN_PARTIAL) return NO_MATCH;
   for (let i = 1; i + short.length <= long.length; i++) if (startsWithWords(long.slice(i), short)) return 2;
   return NO_MATCH;

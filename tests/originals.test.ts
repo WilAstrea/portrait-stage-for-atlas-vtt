@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TFile } from './obsidianStub';
-import { nameKey, OriginalFinder } from '../src/atlas/originals';
+import { matchTier, nameKey, OriginalFinder } from '../src/atlas/originals';
 
 function app(files: Array<[string, number]>): never {
   const tfiles = files.map(([path, size]) => new TFile(path, { size }));
@@ -59,5 +59,38 @@ describe('partial names', () => {
   it('never matches short names partially', () => {
     const vault = app([['atlas-vtt/t/x.webp', 10], ['Assets/Banana.png', 500]]);
     expect(new OriginalFinder(vault, () => ({}), () => true).find({ path: 'atlas-vtt/t/x.webp', name: 'Ana' })).toBeNull();
+  });
+});
+
+describe('a lone word that names a kind, not a character', () => {
+  const vault = app([
+    ['atlas-vtt/collections/c/tokens/NPCs/Mediano_Juan.webp', 20_000],
+    ['atlas-vtt/collections/c/tokens/NPCs/Mediano_Esmeralda.jpg', 30_000],
+    ['atlas-vtt/collections/c/tokens/NPCs/Hobbit_Vieja_Zarzamora.png', 30_000],
+    ['atlas-vtt/collections/c/tokens/Protagonistas/Aiden.webp', 20_000],
+    ['2. Campañas/Archivo/Sesiones/33. Shamain/mediano.jpeg', 900_000],
+    ['2. Campañas/Archivo/Sesiones/hobbit.png', 900_000],
+    ['Arte/Aiden.png', 3_000_000],
+  ]);
+  const finder = new OriginalFinder(vault, () => ({}), () => true);
+  const copy = (name: string, file: string) => ({ path: `atlas-vtt/collections/c/tokens/NPCs/${file}`, name });
+
+  it('does not give every halfling the picture called "mediano" or "hobbit"', () => {
+    expect(finder.pathFor(copy('Mediano Juan', 'Mediano_Juan.webp'))).toBe('atlas-vtt/collections/c/tokens/NPCs/Mediano_Juan.webp');
+    expect(finder.pathFor(copy('Mediano Esmeralda', 'Mediano_Esmeralda.jpg'))).toBe('atlas-vtt/collections/c/tokens/NPCs/Mediano_Esmeralda.jpg');
+    expect(finder.pathFor(copy('Hobbit Vieja Zarzamora', 'Hobbit_Vieja_Zarzamora.png'))).toBe('atlas-vtt/collections/c/tokens/NPCs/Hobbit_Vieja_Zarzamora.png');
+  });
+
+  it('still finds "Aiden.png" for "Aiden Fullbody"', () => {
+    expect(finder.pathFor({ path: 'atlas-vtt/collections/c/tokens/Protagonistas/Aiden.webp', name: 'Aiden Fullbody' })).toBe('Arte/Aiden.png');
+  });
+
+  it('matchTier ignores a kind word heading a longer name, either way round', () => {
+    expect(matchTier(['mediano', 'juan'], ['mediano'])).toBe(9);
+    expect(matchTier(['mediano', 'chucho', 'cienfuegos', 'prisionero'], ['mediano'])).toBe(9);
+    expect(matchTier(['mediano', 'juan'], ['juan'])).toBe(2);
+    expect(matchTier(['tabaxi', 'umbra', '12'], ['umbra'])).toBe(2);
+    expect(matchTier(['aiden', 'fullbody'], ['aiden'])).toBe(1);
+    expect(matchTier(['mediano'], ['mediano', 'chucho'])).toBe(1);
   });
 });
