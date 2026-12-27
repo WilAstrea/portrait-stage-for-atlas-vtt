@@ -79,11 +79,11 @@ export default class PortraitStagePlugin extends Plugin implements SettingsHost,
       protagonistTag: () => this.data.protagonistTag,
       portraitOf: (token) => this.characters.tokenPortrait(token),
       artOf: (token) => this.characters.artOf(token),
+      tokensOfNote: (path) => this.resolver.tokensOfNote(path),
       showsPicture: (portraitPath, picture, name) => this.originals.pathFor({ path: picture, name }) === portraitPath,
     });
-    this.register(() => this.mapLink.destroy());
-    this.register(() => this.bridge.destroy());
-    this.register(() => this.eyes.destroy());
+    this.register(this.resolver.onRead(() => this.mapLink.refresh()));
+    for (const part of [this.mapLink, this.bridge, this.eyes]) this.register(() => part.destroy());
     this.toolbar = new AtlasToolbar(this.app, this);
     this.register(() => this.toolbar.stop());
 

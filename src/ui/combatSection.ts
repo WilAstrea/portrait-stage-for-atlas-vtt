@@ -1,6 +1,7 @@
 import { setIcon } from 'obsidian';
 import type { Combatant } from '../atlas/atlasMap';
 import { t } from '../i18n';
+import { healthText } from './panelParts';
 
 export interface CombatContext {
   combatants(): Combatant[];
@@ -40,7 +41,7 @@ function drawRow(section: HTMLElement, combatant: Combatant, ctx: CombatContext)
     head.createSpan({ cls: 'aps-muted', text: tokenId ? t('combat.noHp') : t('combat.noToken') });
     return;
   }
-  head.createSpan({ cls: 'aps-combatant-hp', text: hp.temp > 0 ? `${hp.current}/${hp.max} +${hp.temp}` : `${hp.current}/${hp.max}` });
+  head.createSpan({ cls: 'aps-combatant-hp', text: healthText(hp) });
   const bar = row.createDiv({ cls: 'aps-combatant-bar' });
   const share = hp.max > 0 ? Math.max(0, Math.min(1, hp.current / hp.max)) : 0;
   const fill = bar.createDiv({ cls: 'aps-combatant-fill' });

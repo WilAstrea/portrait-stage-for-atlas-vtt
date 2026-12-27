@@ -1,4 +1,5 @@
 import { setIcon } from 'obsidian';
+import type { Vitals } from '../stage/types';
 
 /** Shown this long after the pointer comes to rest on a button. */
 const TIP_DELAY_MS = 350;
@@ -32,6 +33,9 @@ export function withTip(el: HTMLElement, text: string): void {
   el.addEventListener('pointerleave', hide);
   el.addEventListener('pointerdown', hide);
 }
+
+/** Health as the panel writes it: 33/47, or 33/47 +5 with temporary hit points. */
+export const healthText = (hp: Vitals): string => (hp.temp > 0 ? `${hp.current}/${hp.max} +${hp.temp}` : `${hp.current}/${hp.max}`);
 
 /** An icon button of the panel, its name in a tip and for screen readers. */
 export function iconButton(parent: HTMLElement, icon: string, label: string, onClick: (event: MouseEvent) => void, cls = ''): HTMLButtonElement {

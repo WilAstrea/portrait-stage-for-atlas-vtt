@@ -141,7 +141,7 @@ const sameConditions = (a: LiveState['conditions'], b: LiveState['conditions']):
   a.length === b.length && a.every((c, i) => c.id === b[i]?.id && c.value === b[i]?.value && c.color === b[i]?.color && c.icon === b[i]?.icon);
 
 const sameLive = (p: Portrait, live: LiveState): boolean =>
-  p.tokenId === live.tokenId && p.turn === live.turn && sameVitals(p.hp, live.hp) && sameConditions(p.conditions, live.conditions);
+  p.tokenId === live.tokenId && p.turn === live.turn && sameVitals(p.hp, live.hp) && sameVitals(p.health, live.health) && sameConditions(p.conditions, live.conditions);
 
 /** What the map tells now, by portrait id; the same stage when nothing changed, so listeners are not woken for nothing. */
 export function setLive(state: StageState, live: ReadonlyMap<string, LiveState>): StageState {
@@ -150,7 +150,7 @@ export function setLive(state: StageState, live: ReadonlyMap<string, LiveState>)
     const now = live.get(p.id) ?? NO_LIVE;
     if (sameLive(p, now)) return p;
     changed = true;
-    return { ...p, tokenId: now.tokenId, hp: now.hp, turn: now.turn, conditions: now.conditions };
+    return { ...p, tokenId: now.tokenId, hp: now.hp, health: now.health, turn: now.turn, conditions: now.conditions };
   });
   return changed ? { ...state, portraits } : state;
 }
@@ -247,7 +247,7 @@ export function readStage(value: unknown): StageState | null {
 export function sceneOf(state: StageState): ScenePortrait[] {
   return [...state.portraits]
     .sort((a, b) => a.slot - b.slot)
-    .map(({ id: _id, tokenId: _token, hp: _hp, turn: _turn, conditions: _conditions, ...rest }) => rest);
+    .map(({ id: _id, tokenId: _token, hp: _hp, health: _health, turn: _turn, conditions: _conditions, ...rest }) => rest);
 }
 
 /**
@@ -258,7 +258,7 @@ export function applyScene(state: StageState, scene: readonly ScenePortrait[], m
   const current = new Map(state.portraits.map((p) => [p.path, p]));
   const portraits = scene.map((p) => {
     const kept = current.get(p.path);
-    return { ...p, id: kept?.id ?? makeId(), tokenId: kept?.tokenId ?? null, hp: kept?.hp ?? null, turn: kept?.turn ?? false, conditions: kept?.conditions ?? [] };
+    return { ...p, id: kept?.id ?? makeId(), tokenId: kept?.tokenId ?? null, hp: kept?.hp ?? null, health: kept?.health ?? null, turn: kept?.turn ?? false, conditions: kept?.conditions ?? [] };
   });
   return { ...state, portraits, visible: true };
 }

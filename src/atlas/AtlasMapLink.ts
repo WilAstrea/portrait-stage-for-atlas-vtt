@@ -2,9 +2,9 @@ import type { App, WorkspaceLeaf } from 'obsidian';
 import { liveConditions } from '../stage/conditions';
 import type { NewPortrait } from '../stage/stageState';
 import type { StageStore } from '../stage/StageStore';
-import type { LiveState, Portrait, Showcase, ShowcaseFigure } from '../stage/types';
+import { NO_LIVE, type LiveState, type Portrait, type Showcase, type ShowcaseFigure } from '../stage/types';
 import { combatants, fightOn, onPlayersSide, tokenName, turnHolders, turnKey, vitalsOf, type AtlasMapState, type AtlasMapStore, type AtlasToken, type Combatant } from './atlasMap';
-import { partyResources } from './health';
+import { partyVitals } from './health';
 import { writeCondition, writeConditionValue, writeHp } from './tokenWrites';
 import { sameTag } from './atlasAssets';
 import { ATLAS_VIEW_TYPE } from './atlasView';
@@ -28,6 +28,8 @@ export interface MapLinkOptions {
   portraitOf(token: AtlasToken): NewPortrait;
   /** The full-size art of a token for the turn portrait (its note's, or an original), null when it has none. */
   artOf(token: AtlasToken): string | null;
+  /** The library tokens that link the note at `path` (none until Atlas's library is read). */
+  tokensOfNote(path: string): readonly string[];
   /** Whether `portraitPath` is what the stage shows for a token picture (its original, found or chosen). */
   showsPicture(portraitPath: string, tokenPicture: string, name: string): boolean;
 }
@@ -187,17 +189,18 @@ export class AtlasMapLink {
       const token = this.tokenOf(portrait, tokens);
       if (!token) {
         // Off the map, a player character still has the health its campaign keeps.
-        const party = fighting && portrait.assetId ? partyResources(map?.partyValues, portrait.assetId) : null;
-        const hp = party ? vitalsOf({ resources: party }, resources) : null;
-        if (hp) live.set(portrait.id, { tokenId: null, hp, turn: false, conditions: [] });
+        const health = partyVitals(map?.partyValues, this.characterIds(portrait), resources);
+        if (health) live.set(portrait.id, { ...NO_LIVE, hp: fighting ? health : null, health });
         continue;
       }
+      const health = vitalsOf(token, resources);
       shownTokens.add(token.id);
       const turn = holders.has(token.id);
       if (turn) holding.add(portrait.id);
       live.set(portrait.id, {
         tokenId: token.id,
-        hp: fighting ? vitalsOf(token, resources) : null,
+        hp: fighting ? health : null,
+        health,
         turn,
         conditions: liveConditions(token.conditions, token.conditionValues, definitions),
       });
@@ -275,6 +278,11 @@ export class AtlasMapLink {
     }
     // Whoever holds the turn takes the spotlight; a turn of someone not on stage leaves nobody in it.
     this.stage.turnSpotlight(holding);
+  }
+
+  /** The library tokens a portrait may be: the one it came from, else those that link its character's note. */
+  private characterIds({ assetId, notePath }: Portrait): readonly string[] {
+    return assetId ? [assetId] : notePath ? this.options.tokensOfNote(notePath) : [];
   }
 
   /** The token a portrait shows: by the character's note, the library token, the picture, then the name. */

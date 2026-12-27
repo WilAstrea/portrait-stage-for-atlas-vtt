@@ -56,4 +56,27 @@ describe('tagged tokens', () => {
     const found = await new AtlasAssetResolver(app).tagged('#protagonista');
     expect(found.map((i) => i.name)).toEqual(['Brisa', 'Kaelen']);
   });
+
+  it('finds the library tokens that link a note, reading the library in the background, and again once it changed', async () => {
+    const files: Record<string, string> = {
+      'atlas-vtt/collections/c/tokens/u1.json': JSON.stringify({ id: 'u1', name: 'Umbra', imagePath: 'art/umbra.png', notePath: 'PJ/Umbra.md' }),
+      'atlas-vtt/collections/c/tokens/u2.json': JSON.stringify({ id: 'u2', name: 'Umbra 12', imagePath: 'art/umbra.png', statblockPath: 'PJ/Umbra.md' }),
+      'art/umbra.png': '',
+    };
+    const resolver = new AtlasAssetResolver(fakeApp(files));
+    const read = (): Promise<void> => new Promise((done) => {
+      const stop = resolver.onRead(() => { stop(); done(); });
+    });
+    let ended = read();
+    expect(resolver.tokensOfNote('PJ/Umbra.md')).toEqual([]);
+    await ended;
+    expect(resolver.tokensOfNote('PJ/Umbra.md')).toEqual(['u1', 'u2']);
+    files['atlas-vtt/collections/c/tokens/u2.json'] = JSON.stringify({ id: 'u2', name: 'Otro', imagePath: 'art/umbra.png' });
+    resolver.forget();
+    ended = read();
+    // The last answer stands until the new reading ends.
+    expect(resolver.tokensOfNote('PJ/Umbra.md')).toEqual(['u1', 'u2']);
+    await ended;
+    expect(resolver.tokensOfNote('PJ/Umbra.md')).toEqual(['u1']);
+  });
 });

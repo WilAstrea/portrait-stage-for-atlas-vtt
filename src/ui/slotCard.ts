@@ -4,7 +4,7 @@ import { t } from '../i18n';
 import { imageFromDrop } from '../images';
 import type { StageStore } from '../stage/StageStore';
 import type { Portrait } from '../stage/types';
-import { iconButton, withTip } from './panelParts';
+import { healthText, iconButton, withTip } from './panelParts';
 import { showConditionsMenu, showSlotMenu, type SlotMenuContext } from './slotMenus';
 import { naturalHeight, thumbnail } from './thumbnails';
 
@@ -88,11 +88,11 @@ export function drawSlot(grid: HTMLElement, slot: number, portrait: Portrait | u
       withTip(dot, condition.name);
     }
   }
-  if (portrait.hp) {
-    // Its token's health on the map: a press switches its bar over the portrait off or on.
+  if (portrait.health) {
+    // Its health now, in a fight or out of one, on the map or off it: a press switches its bar over the portrait off or on.
     const hp = card.createEl('button', {
       cls: `aps-hp-chip${portrait.showHp ? '' : ' is-off'}`,
-      text: `${portrait.turn ? '⚔ ' : ''}${portrait.hp.current}/${portrait.hp.max}`,
+      text: `${portrait.turn ? '⚔ ' : ''}${healthText(portrait.health)}`,
       attr: { 'aria-label': portrait.showHp ? t('action.hideHp') : t('action.showHp') },
     });
     withTip(hp, portrait.showHp ? t('action.hideHp') : t('action.showHp'));
