@@ -1,8 +1,8 @@
-import { TFile, type App } from 'obsidian';
 import type { StageStore } from '../stage/StageStore';
 import type { Portrait } from '../stage/types';
 import { fightOn, tokenName, type AtlasEntry, type AtlasMapActions, type AtlasMapState, type AtlasMapStore } from './atlasMap';
 import type { ConditionCatalog } from './conditionCatalog';
+import type { MapLinkOptions } from './mapLinkTypes';
 import { sameCharacter, type PortraitMatcher } from './fighters';
 import { modifierOf, type InitiativeRules, type PartyMember } from './initiativeRules';
 
@@ -32,10 +32,10 @@ export class InitiativeDesk {
   private launched: string | null = null;
 
   constructor(
-    private readonly app: App,
     private readonly stage: StageStore,
     private readonly catalog: ConditionCatalog,
     private readonly matcher: PortraitMatcher,
+    private readonly statblocks: Pick<MapLinkOptions, 'statblockOf' | 'statblock'>,
     private readonly store: () => AtlasMapStore | undefined,
   ) {}
 
@@ -173,6 +173,7 @@ export class InitiativeDesk {
 
   /** A combatant with no token: a player of the collection's party, or by the side it stands on, a player or an enemy. */
   private enlistOffMap(map: AtlasMapActions, portrait: Portrait, party: readonly PartyMember[], onPlayersSide: boolean): void {
+    const statblockPath = this.statblocks.statblockOf(portrait);
     const imagePath = portrait.source ?? portrait.path;
     const member = party.find((m) => m.imagePath !== undefined && m.imagePath === imagePath) ?? party.find((m) => sameCharacter(m.name, portrait.name));
     const player = member?.id ?? (onPlayersSide ? `portrait-stage:${portrait.id}` : undefined);
@@ -182,35 +183,27 @@ export class InitiativeDesk {
       imagePath: member?.imagePath ?? imagePath,
       isNPC: player === undefined,
       ...(player !== undefined && { partyMemberId: player }),
+      ...(statblockPath && { statblockPath }),
     });
   }
 
   /** What each combatant's statblock adds to its roll, by its id in the tracker. */
   private modifiers(entries: readonly AtlasEntry[]): Map<string, number> {
-    const tokens = this.map()?.objects?.tokens ?? {};
-    const rules = this.rules();
+    const wanted = new Set(entries);
     const found = new Map<string, number>();
-    for (const { id, tokenId } of entries) {
-      const path = tokenId ? tokens[tokenId]?.statblockPath : undefined;
-      const modifier = path ? modifierOf(this.statblock(path), rules) : null;
-      if (id && modifier !== null) found.set(id, modifier);
+    for (const { entry, token, portrait } of this.matcher.combatants(this.map() ?? undefined, this.stage.get().portraits)) {
+      if (!entry.id || !wanted.has(entry)) continue;
+      // Linked since it joined the tracker, a portrait's statblock counts before the one it joined with.
+      const path = token?.statblockPath ?? (portrait && this.statblocks.statblockOf(portrait)) ?? entry.statblockPath;
+      const modifier = path ? this.modifierIn(path) : null;
+      if (modifier !== null) found.set(entry.id, modifier);
     }
     return found;
   }
 
-  /** A statblock note's fields: its properties, and what Fantasy Statblocks read of it. */
-  private statblock(path: string): Record<string, unknown> {
-    const file = this.app.vault.getAbstractFileByPath(path);
-    if (!(file instanceof TFile)) return {};
-    const properties = (this.app.metadataCache.getFileCache(file)?.frontmatter ?? {}) as Record<string, unknown>;
-    const name = typeof properties.name === 'string' ? properties.name : file.basename;
-    const bestiary = (window as unknown as { FantasyStatblocks?: { getCreatureFromBestiary?(name: string): Record<string, unknown> | null } }).FantasyStatblocks;
-    try {
-      return { ...bestiary?.getCreatureFromBestiary?.(name), ...properties };
-    } catch {
-      // It has not read the vault yet.
-      return properties;
-    }
+  /** What the statblock at `path` adds to a roll by the map's rules; null when it does not say. */
+  modifierIn(path: string): number | null {
+    return modifierOf(this.statblocks.statblock(path), this.rules());
   }
 }
 

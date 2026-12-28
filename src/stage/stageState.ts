@@ -56,6 +56,7 @@ export function addPortrait(
     assetId: image.assetId ?? null,
     source: image.source ?? null,
     notePath: image.notePath ?? null,
+    statblockPath: null,
     showHp: true,
     ownConditions: {},
     ...NO_LIVE,
@@ -133,6 +134,9 @@ export const replaceImage = (state: StageState, id: string, image: NewPortrait):
 
 /** Ties a portrait to its character's note, or unties it with null. */
 export const setNote = (state: StageState, id: string, notePath: string | null): StageState => update(state, id, (p) => ({ ...p, notePath }));
+
+/** Links a portrait to its statblock, or takes it off with null. */
+export const setStatblock = (state: StageState, id: string, statblockPath: string | null): StageState => update(state, id, (p) => ({ ...p, statblockPath }));
 
 export const setShowHp = (state: StageState, id: string, showHp: boolean): StageState => update(state, id, (p) => ({ ...p, showHp }));
 

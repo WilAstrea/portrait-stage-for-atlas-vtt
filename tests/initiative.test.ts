@@ -4,6 +4,7 @@ import type { ConditionCatalog } from '../src/atlas/conditionCatalog';
 import { PortraitMatcher } from '../src/atlas/fighters';
 import { InitiativeDesk } from '../src/atlas/InitiativeDesk';
 import { modifierOf, readRules, type InitiativeRules, type PartyMember } from '../src/atlas/initiativeRules';
+import { Statblocks } from '../src/atlas/Statblocks';
 import { StageStore } from '../src/stage/StageStore';
 import { TFile } from './obsidianStub';
 
@@ -48,9 +49,9 @@ function setup(options: { rules?: InitiativeRules; party?: PartyMember[]; entrie
   const matcher = new PortraitMatcher({ tokensOfNote: () => [], showsPicture: () => false, noteOfName: (name) => (name.includes('Umbra') ? 'PJ/Umbra.md' : null) });
   const catalog = { initiativeForMap: () => options.rules ?? FIVE_E, partyForMap: () => options.party ?? [] } as unknown as ConditionCatalog;
   const note = new TFile('Bestiario/Goblin.md');
-  const app = { vault: { getAbstractFileByPath: () => note }, metadataCache: { getFileCache: () => ({ frontmatter: { stats: [8, 14, 10, 10, 8, 8] } }) } };
+  const app = { vault: { getAbstractFileByPath: () => note, cachedRead: () => Promise.resolve('') }, metadataCache: { getFileCache: () => ({ frontmatter: { stats: [8, 14, 10, 10, 8, 8] } }) } };
   Object.assign(globalThis, { window: globalThis });
-  return { desk: new InitiativeDesk(app as never, stage, catalog, matcher, () => store), stage, calls, entries: () => entries };
+  return { desk: new InitiativeDesk(stage, catalog, matcher, { statblockOf: (p) => p.statblockPath, statblock: (path) => new Statblocks(app as never).fields(path) }, () => store), stage, calls, entries: () => entries };
 }
 
 describe('launching the initiative from the panel', () => {
@@ -69,6 +70,18 @@ describe('launching the initiative from the panel', () => {
     expect(desk.start()).toBe('started');
     expect(desk.running()).toBe(true);
     expect(desk.prepared()).toBe(false);
+  });
+
+  it('rolls for a portrait with no token by the statblock linked to it', () => {
+    const { desk, stage, calls, entries } = setup();
+    for (const name of ['A', 'B', 'C', 'Ogro']) stage.add({ path: `Assets/${name}.png`, name });
+    stage.setVisible(true);
+    const ogre = stage.get().portraits.find((p) => p.slot >= 3);
+    stage.setStatblock(ogre?.id ?? '', 'Bestiario/Goblin.md');
+    desk.launch();
+    const entry = entries().find((e) => e.name === ogre?.name);
+    expect(entry).toMatchObject({ statblockPath: 'Bestiario/Goblin.md', initiative: 12 });
+    expect(calls).toContainEqual(['roll', '1d20', [[entry?.id, 2]]]);
   });
 
   it('starts at once with nobody to wait for, and never lists anyone twice', () => {

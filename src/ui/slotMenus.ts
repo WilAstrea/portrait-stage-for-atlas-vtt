@@ -2,6 +2,7 @@ import { Menu } from 'obsidian';
 import { isAtlasCopy } from '../atlas/originals';
 import { t } from '../i18n';
 import type { ConditionDefinition } from '../stage/conditions';
+import type { StatblockLinks } from '../notes/StatblockLinks';
 import type { StageStore } from '../stage/StageStore';
 import type { Portrait } from '../stage/types';
 import { changeCondition, type ConditionWriter } from './conditionChange';
@@ -15,6 +16,8 @@ export interface SlotMenuHost extends ConditionWriter {
   linkNote(portrait: Portrait): void;
   unlinkNote(portrait: Portrait): void;
   openNote(path: string): void;
+  /** The portraits' statblocks. */
+  readonly statblocks: Pick<StatblockLinks, 'of' | 'link' | 'unlink'>;
 }
 
 export interface SlotMenuContext extends SlotMenuHost {
@@ -83,6 +86,11 @@ export function showSlotMenu(event: MouseEvent, portrait: Portrait, ctx: SlotMen
   if (note) add('arrow-up-right', t('note.open'), () => ctx.openNote(note));
   add('link', t('note.link'), () => ctx.linkNote(portrait));
   if (note) add('unlink', t('note.unlink'), () => ctx.unlinkNote(portrait));
+  menu.addSeparator();
+  const statblock = ctx.statblocks.of(portrait);
+  if (statblock) add('scroll-text', t('statblock.open', { name: statblock.replace(/^.*\//, '').replace(/\.md$/, '') }), () => ctx.openNote(statblock));
+  add('swords', t(statblock ? 'statblock.change' : 'statblock.link'), () => ctx.statblocks.link(portrait));
+  if (portrait.statblockPath) add('unlink', t('statblock.unlink'), () => ctx.statblocks.unlink(portrait));
   menu.addSeparator();
   add('replace', t('action.replace'), () =>
     new ImagePickerModal(ctx.app, (file) => store.replaceImage(portrait.id, { path: file.path, name: portrait.name, notePath: portrait.notePath })).open(),

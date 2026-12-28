@@ -187,6 +187,7 @@ export class StagePanel {
       linkNote: (portrait: Portrait) => host.linkNote(portrait),
       unlinkNote: (portrait: Portrait) => host.unlinkNote(portrait),
       openNote: (path: string) => host.openNote(path),
+      statblocks: host.statblocks,
     };
     for (let slot = 0; slot < state.places; slot++) drawSlot(grid, slot, state.portraits.find((p) => p.slot === slot), ctx);
     if (!fighting) this.drawFight(el, state);

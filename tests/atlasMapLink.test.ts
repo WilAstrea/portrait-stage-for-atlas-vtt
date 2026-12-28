@@ -55,6 +55,7 @@ const DEFINITIONS: ConditionDefinition[] = [
   { id: 'frightened', name: 'Frightened', color: '#9c27b0', icon: 'terror', valued: true },
 ];
 let RESOURCES: unknown[] = [];
+const STATBLOCKS: Record<string, Record<string, unknown>> = { 'B/Ogro.md': { hp: '59 (7d10 + 21)', stats: [19, 8] }, 'B/Troll.md': { hp: 84 } };
 const catalog = {
   byId: () => new Map(DEFINITIONS.map((d) => [d.id, d])),
   forMap: () => DEFINITIONS,
@@ -99,6 +100,8 @@ function setup(options: { arranges?: boolean; who?: 'all' | 'players'; panel?: b
     noteOfName: (name) => (name === 'Umbra' ? 'PJ/Umbra.md' : null),
     showcaseWho: () => options.who ?? 'all',
     protagonistTag: () => 'Protagonista',
+    statblockOf: (p) => p.statblockPath,
+    statblock: (path) => STATBLOCKS[path] ?? {},
     portraitOf: (t) => ({ path: t.imagePath ?? '', name: t.name ?? '', assetId: t.assetId ?? null, source: t.imagePath ?? null }),
     artOf: (t) => (t.id === 't3' ? 'Assets/Goblin.png' : null),
     tokensOfNote: (path) => (path === 'PJ/Umbra.md' ? ['a-umbra-old', 'a-umbra'] : []),
@@ -418,6 +421,40 @@ describe('a fight told on the stage', () => {
     const { portraits, places } = store.get();
     expect([portraits.length, places]).toEqual([10, 10]);
     expect(new Set(portraits.map((p) => p.slot)).size).toBe(10);
+  });
+});
+
+describe('a statblock linked to a portrait', () => {
+  it('gives its health to a portrait with no token, and a blow counts from there', () => {
+    const { atlas, store, link, byName } = setup();
+    store.add({ path: 'Assets/Ogro.png', name: 'Ogro' });
+    store.setStatblock(byName('Ogro').id, 'B/Ogro.md');
+    expect(byName('Ogro').health).toEqual({ current: 59, max: 59, temp: 0 });
+    atlas.set({ initiative: { isActive: true, round: 1, entries: [{ id: 'e1', name: 'Ogro', isActive: true }] } });
+    expect(link.combatants()[0]).toMatchObject({ hp: { current: 59 }, ownHp: true });
+    expect(link.changeHp('entry:e1', -10)).toBe(true);
+    expect(byName('Ogro').hp).toEqual({ current: 49, max: 59, temp: 0 });
+    // Another statblock starts anew.
+    const ogre = byName('Ogro');
+    store.setStatblock(ogre.id, 'B/Troll.md');
+    link.statblockChanged(ogre, 'B/Troll.md');
+    expect(byName('Ogro').hp).toEqual({ current: 84, max: 84, temp: 0 });
+  });
+
+  it('is linked to its token on the map too, and taken off with it', () => {
+    const { atlas, store, link, byName } = setup();
+    const id = byName('Brisa').id;
+    const change = (path: string | null): void => {
+      const before = byName('Brisa');
+      store.setStatblock(id, path);
+      link.statblockChanged(before, path);
+    };
+    change('B/Troll.md');
+    expect(atlas.calls.at(-1)).toEqual(['updateTokens', [{ id: 't2', changes: { statblockPath: 'B/Troll.md', resources: { hp: { current: 84, max: 84 } }, overriddenMax: undefined } }]]);
+    expect(byName('Brisa').health).toEqual({ current: 84, max: 84, temp: 0 });
+    change(null);
+    expect(byName('Brisa').health).toBeNull();
+    expect(link.statblockOf(byName('Brisa'))).toBeNull();
   });
 });
 

@@ -10,6 +10,8 @@ export interface AtlasImage {
   readonly tags: readonly string[];
   /** The character's note the token links (its note, else its statblock's), the hub of portrait and token. */
   readonly notePath: string | null;
+  /** The statblock the token links. */
+  readonly statblockPath: string | null;
 }
 
 const COLLECTIONS_PREFIX = 'atlas-vtt/collections/';
@@ -112,14 +114,27 @@ export class AtlasAssetResolver {
    * first after the library changed, reads it in the background; `onRead` tells when to ask again.
    */
   tokensOfNote(path: string): readonly string[] {
-    if (!this.scanned && !this.reading) {
-      this.reading = true;
-      void this.scan().finally(() => {
-        this.reading = false;
-        for (const listener of this.readListeners) listener();
-      });
-    }
+    this.readBehind();
     return this.byNote.get(path) ?? [];
+  }
+
+  /** The statblock the first of these library tokens to have one links, as last read (like `tokensOfNote`). */
+  statblockOf(assetIds: readonly string[]): string | null {
+    if (assetIds.length > 0) this.readBehind();
+    for (const id of assetIds) {
+      const path = this.cache.get(id)?.statblockPath;
+      if (path) return path;
+    }
+    return null;
+  }
+
+  private readBehind(): void {
+    if (this.scanned || this.reading) return;
+    this.reading = true;
+    void this.scan().finally(() => {
+      this.reading = false;
+      for (const listener of this.readListeners) listener();
+    });
   }
 
   /** Every token whose tags include `tag`, by name, read afresh. */
@@ -184,8 +199,8 @@ export class AtlasAssetResolver {
     const file = this.app.vault.getAbstractFileByPath(normalizePath(record.imagePath));
     if (!(file instanceof TFile) || !isImageFile(file)) return null;
     const tags = Array.isArray(record.tags) ? (record.tags as unknown[]).filter((t): t is string => typeof t === 'string').map((t) => tagNames.get(t) ?? t) : [];
-    const note = [record.notePath, record.statblockPath].find((v): v is string => typeof v === 'string' && v.endsWith('.md')) ?? null;
-    return { id, path: file.path, name: typeof record.name === 'string' && record.name !== '' ? record.name : file.basename, tags, notePath: note };
+    const [ownNote, statblock] = [record.notePath, record.statblockPath].map((v) => (typeof v === 'string' && v.endsWith('.md') ? v : null));
+    return { id, path: file.path, name: typeof record.name === 'string' && record.name !== '' ? record.name : file.basename, tags, notePath: ownNote ?? statblock ?? null, statblockPath: statblock ?? null };
   }
 
   private async readJson(path: string): Promise<unknown> {

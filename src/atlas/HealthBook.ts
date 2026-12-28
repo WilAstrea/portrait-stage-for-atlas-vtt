@@ -25,11 +25,18 @@ export class HealthBook {
     return true;
   }
 
-  /** Damage (negative) or healing, kept between 0 and the maximum. False when none is known or nothing changes. */
-  change(key: string, delta: number): boolean {
-    const now = this.pages[key];
+  /** Damage (negative) or healing, kept between 0 and the maximum. `start` is what one without a page has. False when none is known or nothing changes. */
+  change(key: string, delta: number, start: Vitals | null = null): boolean {
+    const now = this.pages[key] ?? start;
     const next = now ? healthChange({ resources: { hp: now } }, [], delta) : null;
     return now && next ? this.set(key, Number((next.hp as Vitals).current), now.max) : false;
+  }
+
+  /** The character starts anew: with another statblock, its health is that one's. */
+  forget(key: string): void {
+    if (!this.pages[key]) return;
+    delete this.pages[key];
+    this.persist();
   }
 
   /** A character's note was renamed or moved: its health follows it. */

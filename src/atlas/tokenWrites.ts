@@ -40,6 +40,17 @@ export function writePartyHp(store: AtlasMapStore | undefined, characterIds: rea
   return false;
 }
 
+/**
+ * Links the token on the map to a statblock, or takes it off with null, as Atlas's link dialog changes a token: it starts
+ * the resources the statblock supplies, and loses them with it. Its name stays. The library and other maps are left alone.
+ */
+export function writeStatblock(state: MapState, tokenId: string, statblockPath: string | null, start: Readonly<Record<string, unknown>>): void {
+  const token = state?.objects?.tokens?.[tokenId];
+  if (!token) return;
+  const resources = statblockPath ? { ...token.resources, ...start } : undefined;
+  state?.updateTokens?.([{ id: tokenId, changes: { statblockPath: statblockPath ?? undefined, resources, overriddenMax: undefined } }]);
+}
+
 /** The parts of a party value's key: campaign, character, resource; none for a broken one. */
 function readKey(key: string): string[] {
   try {

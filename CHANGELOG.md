@@ -4,6 +4,7 @@
 
 - Fights told on the stage: start Atlas's initiative with the stage panel open and the portraits already there are recognised, whoever fights and is missing comes on, the turn moves the spotlight and everyone shows their health. *Tell it on the stage* in the panel switches it off for a tactical fight, when the player screen is the map. A character with no token gets their hit points typed in the panel once.
 - *Roll initiative* in the panel: everyone on stage goes into Atlas's tracker, the enemies roll with their statblocks' modifiers, you type in (or roll) the players' numbers, and the fight starts. Next turn, previous turn and the end of the fight are at hand there too, and as commands.
+- Link a statblock to any portrait, as Atlas links tokens (⋯ → *Link statblock…*): it gives the portrait its hit points and its initiative modifier, with or without a token on the map.
 - *Turn portrait* sits beside it: on, only the turn holder shows, large; off, everyone is seen.
 - Up to twelve portraits: six places as before, and − / + to add or take away more. They close up to fit.
 - Move and resize from the miniature: drag a portrait anywhere, up and down too, pull its corner or use the wheel. Alt + click puts it back.
