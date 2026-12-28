@@ -1,18 +1,19 @@
-import { Menu, Notice, type App } from 'obsidian';
+import type { App } from 'obsidian';
 import type { Combatant } from '../atlas/atlasMap';
-import { FLASH_COLORS } from '../stage/effects';
 import { t } from '../i18n';
 import { imageFromDrop } from '../images';
 import type { SceneLibrary } from '../stage/SceneLibrary';
 import type { StageStore } from '../stage/StageStore';
-import { SLOT_COUNT, type Portrait, type SavedScene, type StageLook, type StageState } from '../stage/types';
-import { ImagePickerModal } from './modals';
-import { clearTips, iconButton, textButton } from './panelParts';
+import { canShrink } from '../stage/places';
+import { MAX_PLACES, type Portrait, type SavedScene, type StageLook, type StageState } from '../stage/types';
+import { Hold } from './holdButton';
+import { clearTips, iconButton } from './panelParts';
 import { drawCombat } from './combatSection';
 import { drawScenes } from './scenesSection';
 import { drawSlot } from './slotCard';
 import type { SlotMenuHost } from './slotMenus';
 import { drawPreview } from './stagePreview';
+import { drawToolbar } from './stageToolbar';
 
 /** What the panel needs of the plugin. */
 export interface PanelHost extends SlotMenuHost {
@@ -51,13 +52,16 @@ export interface PanelHost extends SlotMenuHost {
 
 /**
  * The GM's side of the stage, drawn into any element: Atlas's map view (from its toolbar) or
- * Obsidian's sidebar. The main actions, the stage in small to place portraits by hand, its six
- * places from left to right as players see them, the running fight, and the saved scenes.
+ * Obsidian's sidebar. The main actions, the stage in small to place portraits by hand, the running fight
+ * while there is one, its places from left to right as players see them, and the saved scenes.
  */
 export class StagePanel {
   private el: HTMLElement | null = null;
   private stops: Array<() => void> = [];
   private queued = false;
+  /** A drag in the small stage goes on: it is drawn anew once it ends. */
+  private dragging = false;
+  private readonly shake: Hold;
   /** Amounts typed in the fight section, kept while the panel redraws. */
   private readonly amounts = new Map<string, string>();
   /** The combatants whose health is being typed anew. */
@@ -67,7 +71,14 @@ export class StagePanel {
    * `assetManager` opens Atlas's asset manager of the map the panel stands in; without it, the host's
    * (the map last used).
    */
-  constructor(private readonly app: App, private readonly host: PanelHost, private readonly assetManager?: () => boolean) {}
+  constructor(private readonly app: App, private readonly host: PanelHost, private readonly assetManager?: () => boolean) {
+    const { store } = host;
+    this.shake = new Hold(
+      () => store.pulse({ kind: 'shake', hold: 'start' }),
+      () => store.pulse({ kind: 'shake', hold: 'end' }),
+      () => store.pulse({ kind: 'shake' }),
+    );
+  }
 
   mount(el: HTMLElement): void {
     this.el = el;
@@ -96,6 +107,7 @@ export class StagePanel {
   }
 
   destroy(): void {
+    this.shake.release();
     this.stops.forEach((stop) => stop());
     this.stops = [];
     if (this.el) clearTips(this.el.ownerDocument);
@@ -115,7 +127,7 @@ export class StagePanel {
 
   private draw(): void {
     const el = this.el;
-    if (!el) return;
+    if (!el || this.dragging) return;
     clearTips(el.ownerDocument);
     // Drawn anew on every change: keep where the GM was (scroll, the control that had focus).
     const scroller = el.closest<HTMLElement>('.aps-scroll') ?? el;
@@ -123,17 +135,41 @@ export class StagePanel {
     const focusKey = el.ownerDocument.activeElement?.getAttribute('data-focus-key');
     el.empty();
     const state = this.host.store.get();
-    this.drawToolbar(el, state);
-    const status = el.createDiv({ cls: 'aps-status' });
-    const showing = this.host.playerWindowShowing();
-    status.toggleClass('is-live', showing);
-    status.setText(showing ? t('view.playerWindow.open') : t('view.playerWindow.closed'));
+    const host = this.host;
+    drawToolbar(el, state, {
+      app: this.app,
+      store: host.store,
+      look: host.look(),
+      shake: this.shake,
+      assetManager: () => (this.assetManager ? this.assetManager() : host.toggleAssetManager()),
+      addImage: (path) => host.addImage(path),
+      bringProtagonists: () => host.bringProtagonists(),
+      saveScene: () => host.saveScene(),
+    });
     if (state.portraits.length === 0) el.createDiv({ cls: 'aps-empty', text: t('view.empty') });
-    else drawPreview(el, state, { app: this.app, store: this.host.store, look: this.host.look(), aspect: this.host.playerAspect() });
+    else {
+      drawPreview(el, state, {
+        app: this.app,
+        store: host.store,
+        look: host.look(),
+        aspect: host.playerAspect(),
+        hold: (on) => {
+          this.dragging = on;
+          if (!on) this.schedule();
+        },
+      });
+    }
+    const status = el.createDiv({ cls: 'aps-status' });
+    const showing = host.playerWindowShowing();
+    status.toggleClass('is-live', showing && state.visible);
+    status.setText(!showing ? t('view.playerWindow.closed') : state.visible ? t('view.playerWindow.open') : t('view.playerWindow.hidden'));
+    // A running fight is what the GM works with: it goes before the cards.
+    const fighting = host.combatants().length > 0;
+    if (fighting) this.drawFight(el, state);
+    this.drawPlaces(el, state);
     const grid = el.createDiv({ cls: 'aps-slots' });
     grid.toggleClass('has-spotlight', state.portraits.some((p) => p.spotlight));
     grid.toggleClass('is-hidden', !state.visible);
-    const host = this.host;
     const ctx = {
       app: this.app,
       store: host.store,
@@ -146,17 +182,8 @@ export class StagePanel {
       unlinkNote: (portrait: Portrait) => host.unlinkNote(portrait),
       openNote: (path: string) => host.openNote(path),
     };
-    for (let slot = 0; slot < SLOT_COUNT; slot++) drawSlot(grid, slot, state.portraits.find((p) => p.slot === slot), ctx);
-    drawCombat(el, {
-      combatants: () => host.combatants(),
-      changeHp: (key, delta) => host.changeHp(key, delta),
-      setHealth: (key, current, max) => host.setHealth(key, current, max),
-      narrativeOn: () => host.narrativeOn(),
-      setNarrative: (on) => host.setNarrative(on),
-      amounts: this.amounts,
-      editing: this.editing,
-      redraw: () => this.schedule(),
-    });
+    for (let slot = 0; slot < state.places; slot++) drawSlot(grid, slot, state.portraits.find((p) => p.slot === slot), ctx);
+    if (!fighting) this.drawFight(el, state);
     drawScenes(el, {
       app: this.app,
       scenes: host.scenes,
@@ -168,48 +195,34 @@ export class StagePanel {
     if (focusKey) el.querySelector<HTMLElement>(`[data-focus-key="${CSS.escape(focusKey)}"]`)?.focus();
   }
 
-  private drawToolbar(el: HTMLElement, state: StageState): void {
-    const store = this.host.store;
-    const visible = state.visible;
-    const anyone = state.portraits.length > 0;
-    const allOut = anyone && state.portraits.every((p) => p.benched);
+  /** The title over the cards, with room for more of them. */
+  private drawPlaces(el: HTMLElement, state: StageState): void {
+    const { store } = this.host;
+    const title = el.createDiv({ cls: 'aps-section-title aps-places' });
+    title.createSpan({ text: t('places.title') });
+    title.createSpan({ cls: 'aps-muted', text: `${state.portraits.length}/${state.places}` });
+    const tools = title.createDiv({ cls: 'aps-places-tools' });
+    iconButton(tools, 'minus', t('places.fewer'), () => store.shrink()).toggleClass('is-disabled', !canShrink(state));
+    iconButton(tools, 'plus', t('places.more', { max: MAX_PLACES }), () => store.grow()).toggleClass('is-disabled', state.places >= MAX_PLACES);
+  }
 
-    const bar = el.createDiv({ cls: 'aps-toolbar' });
-    const assets = iconButton(bar, 'image', t('action.assetManager'), () => {
-      if (!(this.assetManager ?? (() => this.host.toggleAssetManager()))()) new Notice(t('notice.noMap'));
-    }, 'aps-atlas-button');
-    assets.createSpan({ text: t('action.assetManager') });
-    textButton(bar, 'log-out', t('action.clearAll'), () => store.clear(), 'mod-warning').toggleClass('is-disabled', !anyone);
-
-    // Icons, their words in a tip: the panel stays small over the map.
-    const quick = el.createDiv({ cls: 'aps-icon-row' });
-    iconButton(quick, 'image-plus', t('action.add'), () => new ImagePickerModal(this.app, (file) => this.host.addImage(file.path)).open());
-    iconButton(quick, 'sun-dim', t('action.clearSpotlight'), () => store.clearSpotlight()).toggleClass('is-disabled', !state.portraits.some((p) => p.spotlight));
-    iconButton(quick, visible ? 'eye-off' : 'eye', visible ? t('action.hide') : t('action.show'), () => store.setVisible(!visible)).toggleClass('is-active', !visible);
-    iconButton(quick, 'users', t('action.protagonists'), () => void this.host.bringProtagonists());
-    iconButton(quick, allOut ? 'user-check' : 'user-minus', allOut ? t('action.unbenchAll') : t('action.benchAll'), () => store.benchAll(!allOut)).toggleClass('is-disabled', !anyone);
-
-    const effects = quick.createDiv({ cls: 'aps-effects' });
-    effects.createSpan({ cls: 'aps-effects-label', text: t('effects.title') });
-    const { cinema, blur, rain, turnPortrait } = state.effects;
-    iconButton(effects, 'square-user', `${t('effects.turnPortrait')}: ${t('effects.turnPortrait.desc')}`, () => {
-      store.setEffect('turnPortrait', !turnPortrait);
-      // Asked for in a fight the stage does not follow yet: it follows it from now on.
-      if (!turnPortrait && !this.host.narrativeOn() && this.host.combatants().length > 0) this.host.setNarrative(true);
-    }).toggleClass('is-active', turnPortrait);
-    const autoCinema = !cinema && this.host.look().spotlightCinema && state.portraits.some((p) => p.spotlight);
-    const film = iconButton(effects, 'rectangle-horizontal', autoCinema ? t('effects.cinemaAuto') : t('effects.cinema'), () => store.setEffect('cinema', !cinema));
-    film.toggleClass('is-active', cinema);
-    film.toggleClass('is-auto', autoCinema);
-    iconButton(effects, 'droplets', t('effects.blur'), () => store.setEffect('blur', !blur)).toggleClass('is-active', blur);
-    iconButton(effects, 'cloud-rain', t('effects.rain'), () => store.setEffect('rain', !rain)).toggleClass('is-active', rain);
-    iconButton(effects, 'vibrate', t('effects.shake'), () => store.pulse({ kind: 'shake' }));
-    iconButton(effects, 'zap', t('effects.flash'), (event) => {
-      const menu = new Menu();
-      for (const color of FLASH_COLORS) {
-        menu.addItem((item) => item.setTitle(t(`flash.${color}`)).onClick(() => store.pulse({ kind: 'flash', color })));
-      }
-      menu.showAtMouseEvent(event);
+  private drawFight(el: HTMLElement, state: StageState): void {
+    const host = this.host;
+    drawCombat(el, {
+      combatants: () => host.combatants(),
+      changeHp: (key, delta) => host.changeHp(key, delta),
+      setHealth: (key, current, max) => host.setHealth(key, current, max),
+      turnPortrait: state.effects.turnPortrait,
+      setTurnPortrait: (on) => {
+        host.store.setEffect('turnPortrait', on);
+        // Asked for in a fight the stage does not follow yet: it follows it from now on.
+        if (on && !host.narrativeOn() && host.combatants().length > 0) host.setNarrative(true);
+      },
+      narrativeOn: () => host.narrativeOn(),
+      setNarrative: (on) => host.setNarrative(on),
+      amounts: this.amounts,
+      editing: this.editing,
+      redraw: () => this.schedule(),
     });
   }
 }

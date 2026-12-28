@@ -1,18 +1,20 @@
 import type { App, WorkspaceLeaf } from 'obsidian';
 import { shownConditions } from '../stage/conditions';
-import type { NewPortrait } from '../stage/stageState';
 import type { StageStore } from '../stage/StageStore';
 import type { LiveState, Portrait, Vitals } from '../stage/types';
-import { turnKey, vitalsOf, type AtlasMapState, type AtlasMapStore, type AtlasToken, type Combatant } from './atlasMap';
+import { readSceneWeather } from '../stage/weather';
+import { partsOf, turnKey, vitalsOf, type AtlasMapState, type AtlasMapStore, type AtlasToken, type Combatant } from './atlasMap';
 import { sameTag } from './atlasAssets';
 import { ATLAS_VIEW_TYPE } from './atlasView';
 import type { ConditionCatalog } from './conditionCatalog';
-import { asToken, PortraitMatcher, type Fighter, type MatchOptions } from './fighters';
+import { asToken, PortraitMatcher, type Fighter } from './fighters';
 import { partyVitals } from './health';
 import type { HealthBook } from './HealthBook';
 import { HitWatcher } from './HitWatcher';
-import { NarrativeFight, type FightMode } from './NarrativeFight';
+import { lightAt } from './mapLight';
+import { NarrativeFight } from './NarrativeFight';
 import { writeCondition, writeConditionValue, writeHp, writePartyHp } from './tokenWrites';
+import type { MapLinkOptions } from './mapLinkTypes';
 import { turnPortrait } from './turnPortrait';
 
 /** What Atlas's plugin tells other plugins: the scene players are shown. */
@@ -20,33 +22,12 @@ interface AtlasPlugin {
   readonly presentedScene?: { get(): { filePath: string } | null; onChange(listener: () => void): () => void };
 }
 
-export interface MapLinkOptions extends MatchOptions {
-  /** Whether the turn moves the spotlight. */
-  turnSpotlight(): boolean;
-  /** Whether a fight told on the stage arranges it: who fights enters, who does not steps out. */
-  arranges(): boolean;
-  /** Whether the GM has the stage panel in sight. */
-  panelOpen(): boolean;
-  /** The fight told on the stage, kept with the plugin's data. */
-  fightMode(): FightMode | null;
-  setFightMode(mode: FightMode | null): void;
-  /** `n` combatants found no room on the stage. */
-  noRoom(n: number): void;
-  /** Whose turn shows a turn portrait. */
-  showcaseWho(): 'all' | 'players';
-  protagonistTag(): string;
-  /** The portrait a map token shows, for one brought in. */
-  portraitOf(token: AtlasToken): NewPortrait;
-  /** The full-size art of a token for the turn portrait (its note's, or an original), null when it has none. */
-  artOf(token: AtlasToken): string | null;
-}
-
 /**
  * Ties the stage to the map players are shown, read live from the map view's own store (Atlas has no API for
  * it): each portrait finds its token (by the character's note first), and carries its health and conditions,
- * with those given to the portrait itself. In a fight told on the stage (`NarrativeFight`) the turn moves the
- * spotlight and fills the turn portrait; a change of health plays on the portrait. The GM's panel changes health and conditions through the
- * same store actions as the token's own controls, so Atlas's undo takes them back.
+ * with those given to the portrait itself, and the light it stands in. In a fight told on the stage
+ * (`NarrativeFight`) the turn moves the spotlight and fills the turn portrait; a change of health plays on the
+ * portrait. The GM's panel changes the map through the store actions of its own controls, so Atlas's undo works.
  */
 export class AtlasMapLink {
   private watched: { readonly store: AtlasMapStore; readonly stop: () => void } | null = null;
@@ -54,8 +35,8 @@ export class AtlasMapLink {
   private fighters: Fighter[] = [];
   private summary = '';
   private lastStageKey = '';
-  /** What of the map was read last: Atlas's store changes many times a second (the camera, the pointer), the stage reads only these. */
-  private seen: { tokens: unknown; initiative: unknown; mapPath: unknown; loaded: unknown; party: unknown } | null = null;
+  /** What of the map was read last. */
+  private seen: readonly unknown[] = [];
   /** A read in progress: a read its own writes cause runs once it ends, never inside it. */
   private reading = false;
   private again: boolean | null = null;
@@ -109,16 +90,15 @@ export class AtlasMapLink {
     if (store === this.watched?.store) return;
     this.watched?.stop();
     this.watched = store ? { store, stop: store.subscribe((state) => this.onMap(state)) } : null;
-    this.seen = null;
+    this.seen = [];
     this.lastTurn = '';
     this.hits.forgetTokens();
     this.read(true);
   }
 
   private onMap(state: AtlasMapState): void {
-    const seen = { tokens: state.objects?.tokens, initiative: state.initiative, mapPath: state.mapPath, loaded: state.mapLoaded, party: state.partyValues };
-    const last = this.seen;
-    if (last && last.tokens === seen.tokens && last.initiative === seen.initiative && last.mapPath === seen.mapPath && last.loaded === seen.loaded && last.party === seen.party) return;
+    const seen = partsOf(state);
+    if (seen.length === this.seen.length && seen.every((part, i) => part === this.seen[i])) return;
     this.seen = seen;
     this.read(true);
   }
@@ -242,6 +222,8 @@ export class AtlasMapLink {
   private readOnce(mapChanged: boolean): void {
     const map = this.watched?.store.getState();
     const tokens = Object.values(map?.objects?.tokens ?? {});
+    this.stage.setSceneWeather(readSceneWeather(map?.weather));
+    const lightOf = (token: AtlasToken | undefined): string | null => lightAt(map, token, this.catalog.unitDistanceForMap(map?.mapPath));
     this.narrative.follow(map);
     const told = this.narrative.on(map);
     if (told) this.narrative.arrange(this.matcher.fighters(map, this.stage.get().portraits));
@@ -263,6 +245,7 @@ export class AtlasMapLink {
         health,
         turn: told && fighter?.turn === true,
         conditions: shownConditions(token, portrait.ownConditions, definitions),
+        light: lightOf(token),
       });
     }
     this.stage.setLive(live);
@@ -275,6 +258,7 @@ export class AtlasMapLink {
             isProtagonist: (token) => (token.tags ?? []).some((t) => sameTag(t, tag)),
             artOf: (token) => this.options.artOf(token),
             healthOf: (fighter) => this.healthOf(fighter),
+            lightOf,
             definitions,
           })
         : null,

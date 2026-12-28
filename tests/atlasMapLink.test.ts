@@ -59,6 +59,7 @@ const catalog = {
   byId: () => new Map(DEFINITIONS.map((d) => [d.id, d])),
   forMap: () => DEFINITIONS,
   resourcesForMap: () => RESOURCES,
+  unitDistanceForMap: () => undefined,
   onChange: () => () => undefined,
 } as unknown as ConditionCatalog;
 
@@ -405,5 +406,29 @@ describe('a fight told on the stage', () => {
     atlas.set({ objects: { tokens: { t3: { ...baseTokens.t3, isHidden: true } } }, initiative: party('Goblin') });
     expect(store.get().portraits.some((p) => p.name === 'Goblin')).toBe(false);
     expect(store.get().showcase).toBeNull();
+  });
+
+  it('makes room when more fight than there are places', () => {
+    const { atlas, store } = table();
+    const wave = Array.from({ length: 5 }, (_, i) => ({ id: `w${i}`, name: `Bandido ${i}`, imagePath: `atlas-vtt/tokens/bandido-${i}.png` }));
+    const now = party('Umbra');
+    atlas.set({ initiative: { ...now, entries: [...now.entries, ...wave] } });
+    const { portraits, places } = store.get();
+    expect([portraits.length, places]).toEqual([10, 10]);
+    expect(new Set(portraits.map((p) => p.slot)).size).toBe(10);
+  });
+});
+
+describe('the light and weather of the map', () => {
+  it('reach the stage as the scene changes them', () => {
+    const { atlas, store, byName } = setup();
+    expect(byName('Kaelen').light).toBeNull();
+    atlas.set({ lighting: { enabled: true, ambient: 0 }, weather: { kind: 'snow', direction: 135, speed: 0.3, density: 0.5 } } as never);
+    expect(store.getSceneWeather()?.kind).toBe('snow');
+    const dark = byName('Kaelen').light;
+    atlas.set({ lighting: { enabled: true, ambient: 0.8 } } as never);
+    expect(byName('Kaelen').light).not.toBe(dark);
+    atlas.set({ weather: null } as never);
+    expect(store.getSceneWeather()).toBeNull();
   });
 });

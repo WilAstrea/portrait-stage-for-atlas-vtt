@@ -25,7 +25,10 @@ export class StageSounds {
         this.heard(this.previous, state);
         this.previous = state;
       }),
-      store.onPulse((pulse) => this.play(soundOf(pulse))),
+      store.onPulse((pulse) => {
+        // A held shake sounds as it begins.
+        if (pulse.kind !== 'shake' || pulse.hold !== 'end') this.play(soundOf(pulse));
+      }),
     ];
   }
 

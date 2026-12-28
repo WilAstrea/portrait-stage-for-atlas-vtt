@@ -23,19 +23,19 @@ export class SceneLibrary {
   }
 
   /** Saves `portraits` as `name`; a scene of the same name is replaced. Says whether it replaced one. */
-  save(name: string, portraits: readonly ScenePortrait[]): 'created' | 'replaced' {
+  save(name: string, portraits: readonly ScenePortrait[], places?: number): 'created' | 'replaced' {
     const trimmed = name.trim();
     const existing = this.scenes.find((scene) => scene.name.toLowerCase() === trimmed.toLowerCase());
     if (existing) {
-      this.change(this.scenes.map((scene) => (scene.id === existing.id ? { ...scene, name: trimmed, portraits: [...portraits] } : scene)));
+      this.change(this.scenes.map((scene) => (scene.id === existing.id ? { ...scene, name: trimmed, portraits: [...portraits], places } : scene)));
       return 'replaced';
     }
-    this.change([...this.scenes, { id: crypto.randomUUID(), name: trimmed, portraits: [...portraits] }]);
+    this.change([...this.scenes, { id: crypto.randomUUID(), name: trimmed, portraits: [...portraits], places }]);
     return 'created';
   }
 
-  update(id: string, portraits: readonly ScenePortrait[]): void {
-    this.change(this.scenes.map((scene) => (scene.id === id ? { ...scene, portraits: [...portraits] } : scene)));
+  update(id: string, portraits: readonly ScenePortrait[], places?: number): void {
+    this.change(this.scenes.map((scene) => (scene.id === id ? { ...scene, portraits: [...portraits], places } : scene)));
   }
 
   rename(id: string, name: string): void {

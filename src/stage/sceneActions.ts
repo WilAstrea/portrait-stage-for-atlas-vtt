@@ -13,7 +13,7 @@ export class SceneActions {
   save(): void {
     const save = (): void =>
       new TextPromptModal(this.app, t('scenes.prompt'), '', (name) => {
-        const result = this.scenes.save(name, this.store.scene());
+        const result = this.scenes.save(name, this.store.scene(), this.store.get().places);
         new Notice(t(result === 'created' ? 'scenes.saved' : 'scenes.replaced', { name }));
       }).open();
     if (this.store.get().portraits.length === 0) new ConfirmModal(this.app, t('scenes.confirmEmpty'), save).open();
@@ -21,7 +21,7 @@ export class SceneActions {
   }
 
   update(scene: SavedScene): void {
-    this.scenes.update(scene.id, this.store.scene());
+    this.scenes.update(scene.id, this.store.scene(), this.store.get().places);
     new Notice(t('scenes.replaced', { name: scene.name }));
   }
 
@@ -30,6 +30,6 @@ export class SceneActions {
     const present = scene.portraits.filter((p) => isImageFile(this.app.vault.getAbstractFileByPath(p.path)));
     const missing = scene.portraits.length - present.length;
     if (missing > 0) new Notice(t('scenes.missing', { n: missing }));
-    this.store.applyScene(present);
+    this.store.applyScene(present, scene.places);
   }
 }

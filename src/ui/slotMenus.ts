@@ -3,7 +3,7 @@ import { isAtlasCopy } from '../atlas/originals';
 import { t } from '../i18n';
 import type { ConditionDefinition } from '../stage/conditions';
 import type { StageStore } from '../stage/StageStore';
-import { SLOT_COUNT, type Portrait } from '../stage/types';
+import type { Portrait } from '../stage/types';
 import { changeCondition, type ConditionWriter } from './conditionChange';
 import { ImagePickerModal } from './modals';
 import type { App } from 'obsidian';
@@ -75,10 +75,9 @@ export function showSlotMenu(event: MouseEvent, portrait: Portrait, ctx: SlotMen
   add(portrait.benched ? 'user-check' : 'user-minus', portrait.benched ? t('action.toScene') : t('action.outOfScene'), () => store.toggleBench(portrait.id));
   menu.addSeparator();
   add('chevron-left', t('action.left'), () => store.shift(portrait.id, -1), portrait.slot === 0);
-  add('chevron-right', t('action.right'), () => store.shift(portrait.id, 1), portrait.slot === SLOT_COUNT - 1);
-  if (portrait.offsetPct !== 0) {
-    add('locate-fixed', t('action.resetPosition', { n: portrait.offsetPct > 0 ? `+${portrait.offsetPct}` : portrait.offsetPct }), () => store.setOffset(portrait.id, 0));
-  }
+  add('chevron-right', t('action.right'), () => store.shift(portrait.id, 1), portrait.slot === store.get().places - 1);
+  if (portrait.offsetPct !== 0 || portrait.raisePct !== 0) add('locate-fixed', t('action.resetPosition'), () => store.setOffset(portrait.id, 0, 0));
+  if (portrait.scale !== 100) add('scaling', t('action.resetSize', { n: portrait.scale }), () => store.resize(portrait.id, 100));
   menu.addSeparator();
   const note = portrait.notePath;
   if (note) add('arrow-up-right', t('note.open'), () => ctx.openNote(note));
@@ -89,6 +88,7 @@ export function showSlotMenu(event: MouseEvent, portrait: Portrait, ctx: SlotMen
     new ImagePickerModal(ctx.app, (file) => store.replaceImage(portrait.id, { path: file.path, name: portrait.name, notePath: portrait.notePath })).open(),
   );
   if (isAtlasCopy(portrait.path) || portrait.source) add('image-up', t('action.original'), () => ctx.chooseOriginal(portrait));
+  if (store.get().effects.light) add(portrait.lit ? 'lightbulb-off' : 'lightbulb', portrait.lit ? t('action.unlit') : t('action.lit'), () => store.setLit(portrait.id, !portrait.lit));
   if (portrait.health) add(portrait.showHp ? 'heart-off' : 'heart', portrait.showHp ? t('action.hideHp') : t('action.showHp'), () => store.setShowHp(portrait.id, !portrait.showHp));
   menu.addSeparator();
   menu.addItem((item) =>

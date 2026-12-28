@@ -1,6 +1,6 @@
 import { Notice } from 'obsidian';
 import type { AtlasAssetResolver } from './atlas/atlasAssets';
-import type { MapLinkOptions } from './atlas/AtlasMapLink';
+import type { MapLinkOptions } from './atlas/mapLinkTypes';
 import type { OriginalFinder } from './atlas/originals';
 import type { PluginData } from './data';
 import { t } from './i18n';

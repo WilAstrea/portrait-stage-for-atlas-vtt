@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { dominant, liveConditions, vfxOf } from '../src/stage/conditions';
+import { byWeight, liveConditions, postureOf, vfxOf } from '../src/stage/conditions';
 import { isConditionIcon } from '../src/stage/conditionIcons';
 
 describe('what a condition alludes to', () => {
   it('reads Atlas’s glyph first, shared by every system', () => {
-    expect(vfxOf({ name: 'Paralyzed', icon: 'frozen-body' })).toBe('frozen');
-    expect(vfxOf({ name: 'Paralizado', icon: 'frozen-body' })).toBe('frozen');
+    expect(vfxOf({ name: 'Paralyzed', icon: 'frozen-body' })).toBe('paralyzed');
+    expect(vfxOf({ name: 'Paralizado', icon: 'frozen-body' })).toBe('paralyzed');
     expect(vfxOf({ name: 'Whatever', icon: 'stoned-skull' })).toBe('stone');
   });
 
@@ -14,6 +14,10 @@ describe('what a condition alludes to', () => {
     expect(vfxOf({ name: 'Asustado' })).toBe('fear');
     expect(vfxOf({ name: 'Inconsciente' })).toBe('sleep');
     expect(vfxOf({ name: 'Hidden', icon: 'not-a-glyph' })).toBe('invisible');
+  });
+
+  it('tells ice from paralysis by the name: Atlas has one glyph for both', () => {
+    expect(vfxOf({ name: 'Congelado', icon: 'frozen-body' })).toBe('frozen');
   });
 
   it('falls back to a glow in its colour', () => {
@@ -36,8 +40,8 @@ describe('a token’s conditions', () => {
   });
 
   it('shows the most telling one: stone over poison', () => {
-    expect(dominant(liveConditions(['p', 's'], {}, defs))?.id).toBe('s');
-    expect(dominant([])).toBeNull();
+    expect(byWeight(liveConditions(['p', 's'], {}, defs)).map((c) => c.id)).toEqual(['s', 'p']);
+    expect(byWeight([])).toEqual([]);
   });
 });
 
@@ -45,8 +49,8 @@ describe('D&D 5e as Atlas 0.21 defines it', () => {
   // The collection's own list (`settings.conditions` of collection.json), from Atlas's dnd5e preset.
   const FIVE_E: Array<[string, string, string]> = [
     ['Blinded', 'blindfold', 'blind'], ['Charmed', 'heart', 'charm'], ['Deafened', 'hearing-disabled', 'deaf'],
-    ['Exhaustion', 'tired-eye', 'exhaust'], ['Frightened', 'terror', 'fear'], ['Grappled', 'grab', 'restrain'],
-    ['Incapacitated', 'knockout', 'stun'], ['Invisible', 'invisible', 'invisible'], ['Paralyzed', 'frozen-body', 'frozen'],
+    ['Exhaustion', 'tired-eye', 'exhaust'], ['Frightened', 'terror', 'fear'], ['Grappled', 'grab', 'grapple'],
+    ['Incapacitated', 'knockout', 'daze'], ['Invisible', 'invisible', 'invisible'], ['Paralyzed', 'frozen-body', 'paralyzed'],
     ['Petrified', 'stoned-skull', 'stone'], ['Poisoned', 'poison', 'poison'], ['Prone', 'foot-trip', 'prone'],
     ['Restrained', 'imprisoned', 'restrain'], ['Stunned', 'knocked-out-stars', 'stun'], ['Unconscious', 'sleepy', 'sleep'],
   ];
@@ -55,5 +59,6 @@ describe('D&D 5e as Atlas 0.21 defines it', () => {
       expect(vfxOf({ name, icon }), name).toBe(vfx);
       expect(isConditionIcon(icon), icon).toBe(true);
     }
+    expect(new Set(FIVE_E.map(([, , vfx]) => vfx)).size).toBe(15);
   });
 });

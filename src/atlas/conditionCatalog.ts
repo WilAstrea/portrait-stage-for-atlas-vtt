@@ -16,6 +16,8 @@ interface Source {
   readonly conditions: readonly ConditionDefinition[];
   /** The collection's or campaign's token resources, its hit points among them. */
   readonly resources: readonly ResourceDefinition[];
+  /** How far a cell of the map spans, in the game's units. */
+  readonly unitDistance?: number;
 }
 
 function isDefinition(value: unknown): value is ConditionDefinition {
@@ -80,6 +82,11 @@ export class ConditionCatalog {
     return this.sourceOf(mapPath)?.resources ?? [];
   }
 
+  /** How far a cell of the map at `mapPath` spans, in the units its lights are measured in. */
+  unitDistanceForMap(mapPath: string | null | undefined): number | undefined {
+    return this.sourceOf(mapPath)?.unitDistance;
+  }
+
   /** The rules a map plays by: its table's campaign, else its scene's collection. */
   private sourceOf(mapPath: string | null | undefined): Source | undefined {
     if (!this.sources) void this.load();
@@ -110,7 +117,7 @@ export class ConditionCatalog {
         if (!settings) continue;
         const id = file.name === 'campaign.json' ? (json as { id?: unknown }).id : null;
         const resources = Array.isArray(settings.resources) ? (settings.resources as ResourceDefinition[]) : [];
-        sources.push({ path: file.path, campaignId: typeof id === 'string' ? id : null, conditions: settings.conditions as ConditionDefinition[], resources });
+        sources.push({ path: file.path, campaignId: typeof id === 'string' ? id : null, conditions: settings.conditions as ConditionDefinition[], resources, ...(typeof settings.unitDistance === 'number' && settings.unitDistance > 0 && { unitDistance: settings.unitDistance }) });
       } catch {
         // A file being written, or another version's: skipped until it reads.
       }

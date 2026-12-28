@@ -6,7 +6,7 @@ import { isConditionIcon, type ConditionIcon } from './conditionIcons';
  * by every system: `frozen-body` is paralysed in 5e, Pathfinder, Cairn and OSE alike), else by their name.
  */
 export const VFX_KINDS = [
-  'stone', 'frozen', 'invisible', 'dying', 'sleep', 'prone', 'stun', 'fear', 'confused', 'restrain',
+  'stone', 'frozen', 'paralyzed', 'invisible', 'dying', 'sleep', 'stun', 'daze', 'fear', 'confused', 'restrain', 'grapple', 'prone',
   'poison', 'burn', 'bleed', 'charm', 'blind', 'deaf', 'exhaust', 'slow', 'haste', 'vulnerable', 'arcane', 'aura',
 ] as const;
 /** In this order a portrait shows the tint and movement of its first condition: stone wins over everything. */
@@ -35,15 +35,15 @@ export interface ConditionDefinition {
 
 const BY_ICON: Partial<Record<ConditionIcon, VfxKind>> = {
   'stoned-skull': 'stone',
-  'frozen-body': 'frozen',
+  'frozen-body': 'paralyzed',
   invisible: 'invisible', hidden: 'invisible', hood: 'invisible', ghost: 'invisible', fog: 'invisible',
   skull: 'dying', heartbeat: 'dying', 'grim-reaper': 'dying',
   sleepy: 'sleep',
   'foot-trip': 'prone', falling: 'prone',
-  'knocked-out-stars': 'stun', knockout: 'stun', surprised: 'stun',
+  'knocked-out-stars': 'stun', knockout: 'daze', surprised: 'stun',
   terror: 'fear', run: 'fear',
   'spiral-bloom': 'confused', 'brain-freeze': 'confused', 'brain-tentacle': 'confused', 'psychic-waves': 'confused', screaming: 'confused', puppet: 'confused',
-  imprisoned: 'restrain', 'spider-web': 'restrain', grab: 'restrain',
+  imprisoned: 'restrain', 'spider-web': 'restrain', grab: 'grapple',
   poison: 'poison', vomiting: 'poison',
   flame: 'burn',
   'bleeding-wound': 'bleed', 'broken-bone': 'bleed', 'life-tap': 'bleed',
@@ -60,15 +60,18 @@ const BY_ICON: Partial<Record<ConditionIcon, VfxKind>> = {
 /** For conditions without a glyph Atlas knows, or a custom one: words of their name, in English and Spanish. */
 const BY_NAME: ReadonlyArray<readonly [RegExp, VfxKind]> = [
   [/petrif|stone|piedra/, 'stone'],
-  [/paraly|paralis|frozen|congel|helad/, 'frozen'],
+  [/paraly|paralis|paraliz/, 'paralyzed'],
+  [/frozen|congel|helad/, 'frozen'],
   [/invisib|hidden|ocult|escondid|undetect|unnotic|conceal/, 'invisible'],
   [/dying|dead|moribund|muert|doom|agoniz/, 'dying'],
   [/unconscious|asleep|sleep|inconscien|dormid|sueñ/, 'sleep'],
   [/prone|derribad|tumbad|caid/, 'prone'],
-  [/stun|daze|aturdid|surpris|sorprend/, 'stun'],
+  [/incapacit|daze/, 'daze'],
+  [/stun|aturdid|surpris|sorprend/, 'stun'],
   [/fright|fear|scared|asustad|aterroriz|miedo|flee|huyend/, 'fear'],
   [/confus|insan|madness|locura|delir|stupef|control/, 'confused'],
-  [/restrain|grappl|grabb|apresad|agarrad|inmoviliz|immobil|entangl|enred/, 'restrain'],
+  [/grappl|grabb|agarrad|apresad/, 'grapple'],
+  [/restrain|inmoviliz|immobil|entangl|enred/, 'restrain'],
   [/poison|sicken|envenen|nause/, 'poison'],
   [/fire|burn|ardiend|quemad|llamas/, 'burn'],
   [/bleed|wound|sangr|herid|injur|lesion/, 'bleed'],
@@ -84,21 +87,25 @@ const BY_NAME: ReadonlyArray<readonly [RegExp, VfxKind]> = [
 
 /** The effect a condition alludes to: its glyph first, then its name; a soft glow in its colour otherwise. */
 export function vfxOf(definition: Pick<ConditionDefinition, 'name' | 'icon'>): VfxKind {
-  if (isConditionIcon(definition.icon)) {
-    const byIcon = BY_ICON[definition.icon];
-    if (byIcon) return byIcon;
-  }
   const name = definition.name.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
-  return BY_NAME.find(([words]) => words.test(name))?.[1] ?? 'aura';
+  const byName = BY_NAME.find(([words]) => words.test(name))?.[1];
+  const byIcon = isConditionIcon(definition.icon) ? BY_ICON[definition.icon] : undefined;
+  // Atlas has one glyph for whoever cannot move: the name tells ice from paralysis.
+  if (byIcon === 'paralyzed' && byName === 'frozen') return byName;
+  return byIcon ?? byName ?? 'aura';
 }
 
-/** The condition whose tint and movement a portrait shows when it carries several. */
-export function dominant(conditions: readonly LiveCondition[]): LiveCondition | null {
-  let best: LiveCondition | null = null;
-  for (const condition of conditions) {
-    if (!best || VFX_KINDS.indexOf(condition.vfx) < VFX_KINDS.indexOf(best.vfx)) best = condition;
-  }
-  return best;
+/** Conditions with the most telling first: a portrait takes the tint and movement of the first one. */
+export const byWeight = (conditions: readonly LiveCondition[]): LiveCondition[] =>
+  [...conditions].sort((a, b) => VFX_KINDS.indexOf(a.vfx) - VFX_KINDS.indexOf(b.vfx));
+
+/** Kinds that leave the figure on the ground, and those that make it slump, whatever else it carries. */
+const FALLEN: ReadonlySet<VfxKind> = new Set(['prone']);
+const SLUMPED: ReadonlySet<VfxKind> = new Set(['sleep', 'dying']);
+
+export function postureOf(conditions: readonly LiveCondition[]): 'fallen' | 'slumped' | null {
+  if (conditions.some((c) => SLUMPED.has(c.vfx))) return 'slumped';
+  return conditions.some((c) => FALLEN.has(c.vfx)) ? 'fallen' : null;
 }
 
 /** What a portrait shows: its token's conditions, then its own that the token does not carry. */

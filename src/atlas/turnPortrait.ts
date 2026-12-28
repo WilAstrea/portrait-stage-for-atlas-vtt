@@ -11,6 +11,8 @@ export interface TurnPortraitContext {
   /** The full-size art of a combatant off the stage, null when it has none. */
   artOf(token: AtlasToken): string | null;
   healthOf(fighter: Fighter): Vitals | null;
+  /** The light it stands in. */
+  lightOf(token: AtlasToken | undefined): string | null;
   readonly definitions: ReadonlyMap<string, ConditionDefinition>;
 }
 
@@ -31,6 +33,7 @@ export function turnPortrait(fighters: readonly Fighter[], ctx: TurnPortraitCont
       hp: ctx.healthOf(fighter),
       showHp: portrait?.showHp ?? true,
       conditions: shownConditions(token, portrait?.ownConditions, ctx.definitions),
+      light: portrait?.lit === false ? null : ctx.lightOf(token),
     });
   }
   return figures.length > 0 ? { key: ctx.key, figures } : null;

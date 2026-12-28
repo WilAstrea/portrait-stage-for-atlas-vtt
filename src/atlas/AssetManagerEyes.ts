@@ -1,6 +1,6 @@
 import { Notice, setIcon } from 'obsidian';
 import { t } from '../i18n';
-import { SLOT_COUNT } from '../stage/types';
+import { MAX_PLACES } from '../stage/types';
 import type { NewPortrait } from '../stage/stageState';
 import type { StageStore } from '../stage/StageStore';
 import type { AtlasAssetResolver, AtlasImage } from './atlasAssets';
@@ -122,7 +122,7 @@ export class AssetManagerEyes {
       new Notice(t('notice.notFound'));
       return;
     }
-    if (this.store.toggle(this.toPortrait(image)) === 'full') new Notice(t('notice.full', { max: SLOT_COUNT }));
+    if (this.store.toggle(this.toPortrait(image)) === 'full') new Notice(t('notice.full', { max: MAX_PLACES }));
     this.refresh(button);
   }
 

@@ -1,10 +1,12 @@
 import { isAtlasCopy } from '../atlas/originals';
 import { FLASH_CSS, type Pulse } from './effects';
 import { FigureView, type ResolveUrl } from './FigureView';
-import { anySpotlight, placePortraits, type Placement } from './layout';
-import { RAIN_FAR, RAIN_NEAR } from './rain';
+import { anySpotlight, heightOf, placePortraits, spacingOf, type Placement } from './layout';
+import { ScreenShake } from './ScreenShake';
 import { ShowcaseView } from './ShowcaseView';
 import type { EntranceStyle, Portrait, StageLook, StageState } from './types';
+import type { SceneWeather } from './weather';
+import { WeatherLayer } from './WeatherLayer';
 
 export type { ResolveUrl } from './FigureView';
 
@@ -17,7 +19,6 @@ interface Shown {
 const EASE_OUT = 'cubic-bezier(.2, .8, .2, 1)';
 const EASE_IN = 'cubic-bezier(.4, 0, .9, .4)';
 const FLASH_MS = 650;
-const SHAKE_MS = 520;
 
 function entranceFrames(style: EntranceStyle, side: Placement['side']): Keyframe[] {
   if (style === 'fade') return [{ opacity: 0 }, { opacity: 1 }];
@@ -40,6 +41,9 @@ export class StageRenderer {
   private readonly shown = new Map<string, Shown>();
   private look: StageLook;
   private state: StageState | null = null;
+  private sceneWeather: SceneWeather | null = null;
+  private readonly weather: WeatherLayer;
+  private readonly shake: ScreenShake;
 
   constructor(private readonly host: HTMLElement, look: StageLook, private readonly resolveUrl: ResolveUrl) {
     this.doc = host.ownerDocument;
@@ -49,11 +53,9 @@ export class StageRenderer {
     this.stage.createDiv({ cls: 'aps-vignette' });
     this.cast = this.stage.createDiv({ cls: 'aps-cast' });
     this.showcase = new ShowcaseView(this.stage, resolveUrl, () => this.duration(), () => this.reducedMotion());
-    const rain = this.stage.createDiv({ cls: 'aps-rain' });
-    rain.createDiv({ cls: 'aps-rain-far' });
-    rain.createDiv({ cls: 'aps-rain-near' });
-    this.stage.style.setProperty('--aps-rain-far', RAIN_FAR);
-    this.stage.style.setProperty('--aps-rain-near', RAIN_NEAR);
+    this.weather = new WeatherLayer(this.stage, () => this.figures(), () => this.reducedMotion());
+    // The whole player window shakes: the element that holds Atlas's map and its layers.
+    this.shake = new ScreenShake(host.parentElement ?? host, () => Math.min(this.stage.clientWidth, this.stage.clientHeight));
     this.stage.createDiv({ cls: 'aps-bar is-top' });
     this.stage.createDiv({ cls: 'aps-bar is-bottom' });
     this.look = look;
@@ -73,11 +75,12 @@ export class StageRenderer {
   setLook(look: StageLook): void {
     this.look = look;
     this.applyLook();
-    if (this.state) this.render(this.state);
+    if (this.state) this.render(this.state, this.sceneWeather);
   }
 
-  render(state: StageState): void {
+  render(state: StageState, sceneWeather: SceneWeather | null = null): void {
     this.state = state;
+    this.sceneWeather = sceneWeather;
     const showcase = state.visible ? state.showcase : null;
     const s = this.stage.classList;
     s.toggle('is-hidden', !state.visible);
@@ -87,9 +90,10 @@ export class StageRenderer {
     // The spotlight brings the film bars with it, when the look says so; the turn portrait always does.
     s.toggle('is-cinema', state.effects.cinema || showcase !== null || (this.look.spotlightCinema && anySpotlight(state.portraits)));
     s.toggle('is-blur', state.effects.blur);
-    s.toggle('is-rain', state.effects.rain);
-    this.showcase.render(showcase, this.look);
-    const placements = placePortraits(state.portraits, this.look);
+    this.stage.style.setProperty('--aps-height-num', String(heightOf(state, this.look)));
+    this.stage.style.setProperty('--aps-spacing', String(spacingOf(state, this.look)));
+    this.showcase.render(showcase, this.look, state.effects.light);
+    const placements = placePortraits(state, this.look);
     const ids = new Set(state.portraits.map((p) => p.id));
     for (const [id, shown] of this.shown) {
       if (ids.has(id)) continue;
@@ -103,6 +107,13 @@ export class StageRenderer {
       if (existing) this.place(existing, portrait, placement);
       else this.enter(portrait, placement);
     }
+    this.weather.render(state.effects.weather, sceneWeather, state.visible);
+  }
+
+  private *figures(): Iterable<FigureView> {
+    // The turn portrait stands alone: nobody else is seen.
+    if (this.state?.showcase) yield* this.showcase.all();
+    else for (const { view } of this.shown.values()) yield view;
   }
 
   /** A one-shot effect: the window shakes or flashes a colour, or a token's portraits take a blow or healing. */
@@ -121,30 +132,19 @@ export class StageRenderer {
       fade.onfinish = (): void => flash.remove();
       return;
     }
-    if (this.reducedMotion()) return;
-    // The whole player window shakes: the element that holds Atlas's map and its layers.
-    const target = this.host.parentElement ?? this.host;
-    const amplitude = Math.max(4, Math.min(this.stage.clientWidth, this.stage.clientHeight) * 0.012);
-    const frames: Keyframe[] = [];
-    for (let i = 0; i <= 10; i++) {
-      const fall = 1 - i / 10;
-      const x = i === 10 ? 0 : (Math.random() * 2 - 1) * amplitude * fall;
-      const y = i === 10 ? 0 : (Math.random() * 2 - 1) * amplitude * fall * 0.6;
-      frames.push({ transform: `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)` });
-    }
-    target.animate(frames, { duration: SHAKE_MS, easing: 'linear', composite: 'add' });
+    if (!this.reducedMotion()) this.shake.play(pulse.hold);
   }
 
   destroy(): void {
     this.shown.clear();
+    this.weather.destroy();
+    this.shake.stop();
     this.showcase.clear();
     this.stage.remove();
   }
 
   private applyLook(): void {
     const s = this.stage.style;
-    s.setProperty('--aps-height-num', String(this.look.heightPct));
-    s.setProperty('--aps-bottom', `${this.look.bottomPct}%`);
     s.setProperty('--aps-bottom-num', String(this.look.bottomPct));
     s.setProperty('--aps-dim', String(this.look.dimPct / 100));
     s.setProperty('--aps-duration', `${this.duration()}ms`);
@@ -184,11 +184,13 @@ export class StageRenderer {
     root.style.left = `${placement.centerPct}%`;
     root.style.zIndex = String(placement.z);
     root.style.setProperty('--aps-scale', String(portrait.scale / 100));
+    root.style.setProperty('--aps-raise', String(portrait.raisePct));
     root.classList.toggle('is-spotlight', portrait.spotlight);
     root.classList.toggle('is-benched', portrait.benched);
     root.dataset.side = placement.side;
     view.setFlipped(portrait.flipped);
     view.setImage(portrait.path);
+    view.setLight(this.state?.effects.light && portrait.lit ? portrait.light : null);
     view.setConditions(portrait.conditions);
     const mode = this.look.hpMode;
     view.setHealth(portrait.hp, portrait.showHp && !portrait.benched && (mode === 'always' || (mode === 'turn' && portrait.turn)));

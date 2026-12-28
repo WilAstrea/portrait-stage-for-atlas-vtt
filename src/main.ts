@@ -23,7 +23,7 @@ import { readStage } from './stage/stageState';
 import { SceneActions } from './stage/sceneActions';
 import { SceneLibrary } from './stage/SceneLibrary';
 import { StageStore } from './stage/StageStore';
-import { SLOT_COUNT, type Portrait, type SavedScene, type StageLook } from './stage/types';
+import { MAX_PLACES, type Portrait, type SavedScene, type StageLook } from './stage/types';
 import { CoachTour } from './ui/CoachTour';
 import { TOUR_VERSION, tourSteps } from './ui/tourSteps';
 import type { PanelHost } from './ui/StagePanel';
@@ -224,7 +224,7 @@ export default class PortraitStagePlugin extends Plugin implements SettingsHost,
     const file = this.app.vault.getAbstractFileByPath(path);
     if (!isImageFile(file)) return;
     const result = this.store.add({ path: file.path, name: file.basename });
-    if (result === 'full') new Notice(t('notice.full', { max: SLOT_COUNT }));
+    if (result === 'full') new Notice(t('notice.full', { max: MAX_PLACES }));
     if (slot === undefined || result === 'full') return;
     const portrait = this.store.get().portraits.find((p) => p.path === file.path);
     if (portrait) this.store.moveTo(portrait.id, slot);

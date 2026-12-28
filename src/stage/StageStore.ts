@@ -1,7 +1,8 @@
-import type { Pulse, StageEffects } from './effects';
+import type { EffectSwitch, Pulse } from './effects';
 import * as ops from './stageState';
 import type { AddResult, NewPortrait } from './stageState';
 import { EMPTY_STAGE, type ImagePrefs, type LayoutMode, type LiveState, type ScenePortrait, type Showcase, type StageState } from './types';
+import type { SceneWeather, StageWeather } from './weather';
 
 type Listener = (state: StageState) => void;
 
@@ -12,6 +13,7 @@ type Listener = (state: StageState) => void;
  */
 export class StageStore {
   private state: StageState;
+  private sceneWeather: SceneWeather | null = null;
   private readonly prefs: Map<string, ImagePrefs>;
   private readonly listeners = new Set<Listener>();
   private readonly pulseListeners = new Set<(pulse: Pulse) => void>();
@@ -80,8 +82,23 @@ export class StageStore {
     this.set(ops.setShowHp(this.state, id, showHp));
   }
 
-  setEffect(effect: keyof StageEffects, on: boolean): void {
+  setEffect(effect: EffectSwitch, on: boolean): void {
     this.set(ops.setEffect(this.state, effect, on));
+  }
+
+  setWeather(weather: StageWeather): void {
+    this.set(ops.setWeather(this.state, weather));
+  }
+
+  /** The weather of the scene players are shown, or none. Kept apart from the stage: the map's, not the GM's. */
+  setSceneWeather(weather: SceneWeather | null): void {
+    if (JSON.stringify(weather) === JSON.stringify(this.sceneWeather)) return;
+    this.sceneWeather = weather;
+    for (const listener of this.listeners) listener(this.state);
+  }
+
+  getSceneWeather(): SceneWeather | null {
+    return this.sceneWeather;
   }
 
   isShown(path: string): boolean {
@@ -146,8 +163,8 @@ export class StageStore {
     return ops.sceneOf(this.state);
   }
 
-  applyScene(scene: readonly ScenePortrait[]): void {
-    this.set(ops.applyScene(this.state, scene, () => crypto.randomUUID()));
+  applyScene(scene: readonly ScenePortrait[], places?: number): void {
+    this.set(ops.applyScene(this.state, scene, () => crypto.randomUUID(), places));
   }
 
   remove(id: string): void {
@@ -172,9 +189,23 @@ export class StageStore {
     this.remember(id);
   }
 
-  /** Moves a portrait by hand from its place, percent of the width; 0 puts it back. */
-  setOffset(id: string, offset: number): void {
-    this.set(ops.setOffset(this.state, id, offset));
+  /** Moves a portrait by hand from its place, percent of the width and height; 0 and 0 put it back. */
+  setOffset(id: string, offset: number, raise?: number): void {
+    this.set(ops.setOffset(this.state, id, offset, raise));
+  }
+
+  setLit(id: string, lit: boolean): void {
+    this.set(ops.setLit(this.state, id, lit));
+  }
+
+  /** Two more places. */
+  grow(): void {
+    this.set(ops.grow(this.state, this.layout()));
+  }
+
+  /** Two places fewer, while everyone fits. */
+  shrink(): void {
+    this.set(ops.shrink(this.state));
   }
 
   shift(id: string, direction: -1 | 1): void {

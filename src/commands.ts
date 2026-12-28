@@ -3,7 +3,7 @@ import { t } from './i18n';
 import { isImageFile } from './images';
 import type { SceneLibrary } from './stage/SceneLibrary';
 import type { StageStore } from './stage/StageStore';
-import { SLOT_COUNT, type SavedScene } from './stage/types';
+import { MAX_PLACES, type SavedScene } from './stage/types';
 import { PortraitPickerModal, ScenePickerModal } from './ui/modals';
 
 /** What the commands and menus need of the plugin. */
@@ -31,7 +31,8 @@ export function registerCommands(host: CommandHost): void {
   command('clear', t('command.clear'), () => store.clear());
   command('cinema', t('command.cinema'), () => store.setEffect('cinema', !store.get().effects.cinema));
   command('blur', t('command.blur'), () => store.setEffect('blur', !store.get().effects.blur));
-  command('rain', t('command.rain'), () => store.setEffect('rain', !store.get().effects.rain));
+  command('rain', t('command.rain'), () => store.setWeather(store.get().effects.weather === 'rain' ? 'scene' : 'rain'));
+  command('light', t('command.light'), () => store.setEffect('light', !store.get().effects.light));
   command('turn-portrait', t('effects.turnPortrait'), () => store.setEffect('turnPortrait', !store.get().effects.turnPortrait));
   command('narrative-fight', t('command.narrative'), () => host.setNarrative(!host.narrativeOn()));
   command('shake', t('command.shake'), () => store.pulse({ kind: 'shake' }));
@@ -45,7 +46,7 @@ export function registerCommands(host: CommandHost): void {
   command('forget-images', t('command.forgetImages'), () => host.forgetImages());
   command('clear-spotlight', t('command.clearSpotlight'), () => store.clearSpotlight());
   for (const additive of [false, true]) {
-    for (let slot = 0; slot < SLOT_COUNT; slot++) {
+    for (let slot = 0; slot < MAX_PLACES; slot++) {
       host.addCommand({
         id: `${additive ? 'add-' : ''}spotlight-${slot + 1}`,
         name: t(additive ? 'command.addSpotlight' : 'command.spotlight', { n: slot + 1 }),
@@ -70,7 +71,7 @@ function addFileItems(app: App, store: StageStore, menu: Menu, file: TAbstractFi
       .setTitle(shown ? t('menu.hide') : t('menu.show'))
       .setIcon(shown ? 'eye-off' : 'eye')
       .onClick(() => {
-        if (store.toggle({ path: file.path, name: file.basename }) === 'full') new Notice(t('notice.full', { max: SLOT_COUNT }));
+        if (store.toggle({ path: file.path, name: file.basename }) === 'full') new Notice(t('notice.full', { max: MAX_PLACES }));
       }),
   );
   const portraits = store.get().portraits;

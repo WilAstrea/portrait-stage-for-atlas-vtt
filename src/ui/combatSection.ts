@@ -1,7 +1,7 @@
 import { setIcon } from 'obsidian';
 import type { Combatant } from '../atlas/atlasMap';
 import { t } from '../i18n';
-import { healthText, iconButton, withTip } from './panelParts';
+import { healthText, iconButton, textButton, withTip } from './panelParts';
 
 export interface CombatContext {
   combatants(): Combatant[];
@@ -12,6 +12,9 @@ export interface CombatContext {
   /** Whether the stage follows the map's fight, or will once it starts. */
   narrativeOn(): boolean;
   setNarrative(on: boolean): void;
+  /** Whoever holds the turn stands alone and large. */
+  readonly turnPortrait: boolean;
+  setTurnPortrait(on: boolean): void;
   /** The amount typed for each combatant, kept across redraws of the panel. */
   readonly amounts: Map<string, string>;
   /** The combatants whose health is being typed anew. */
@@ -21,8 +24,9 @@ export interface CombatContext {
 
 /**
  * The running fight, in Atlas's turn order: each combatant's health, and an amount to deal as damage or
- * healing, and whether the stage follows it (a tactical fight needs the screen for its map). It writes the token's hit points as Atlas's own health control does, so the token, its sheet and
- * the stage's health bar follow, and the portrait plays the blow.
+ * healing, and whether the stage follows it (a tactical fight needs the screen for its map). It writes the
+ * token's hit points as Atlas's own health control does, so the token, its sheet and the stage's health bar
+ * follow, and the portrait plays the blow.
  */
 export function drawCombat(el: HTMLElement, ctx: CombatContext): void {
   const section = el.createDiv({ cls: 'aps-combat' });
@@ -30,16 +34,23 @@ export function drawCombat(el: HTMLElement, ctx: CombatContext): void {
   setIcon(title.createSpan({ cls: 'aps-section-icon' }), 'swords');
   title.createSpan({ text: t('combat.title') });
   const told = ctx.narrativeOn();
-  const follow = title.createEl('button', { cls: 'aps-text-button aps-narrative', text: t('combat.narrative'), attr: { 'aria-pressed': String(told) } });
-  follow.toggleClass('is-active', told);
-  withTip(follow, t(told ? 'combat.narrative.on' : 'combat.narrative.off'));
-  follow.addEventListener('click', () => ctx.setNarrative(!told));
+  const modes = section.createDiv({ cls: 'aps-fight-modes' });
+  mode(modes, 'drama', t('combat.narrative'), t(told ? 'combat.narrative.on' : 'combat.narrative.off'), told, () => ctx.setNarrative(!told));
+  mode(modes, 'square-user', t('effects.turnPortrait'), t('effects.turnPortrait.desc'), ctx.turnPortrait, () => ctx.setTurnPortrait(!ctx.turnPortrait));
   const combatants = ctx.combatants();
   if (combatants.length === 0) {
     section.createDiv({ cls: 'aps-muted aps-combat-none', text: t('combat.none') });
     return;
   }
   for (const combatant of combatants) drawRow(section, combatant, ctx);
+}
+
+/** One of the ways a fight shows: on or off, what it does in its tip. */
+function mode(parent: HTMLElement, icon: string, label: string, tip: string, on: boolean, onClick: () => void): void {
+  const el = textButton(parent, icon, label, onClick, 'aps-mode');
+  el.toggleClass('is-active', on);
+  el.setAttribute('aria-pressed', String(on));
+  withTip(el, tip);
 }
 
 function drawRow(section: HTMLElement, combatant: Combatant, ctx: CombatContext): void {

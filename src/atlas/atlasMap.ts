@@ -2,10 +2,47 @@ import type { Vitals } from '../stage/types';
 
 export { vitalsOf, type ResourceDefinition } from './health';
 
+export interface AtlasPoint {
+  readonly x: number;
+  readonly y: number;
+}
+
+/** What a light gives off (`LightEmission` in Atlas), its distances in the game's units. */
+export interface AtlasEmission {
+  readonly bright?: number;
+  readonly dim?: number;
+  readonly color?: string;
+  readonly intensity?: number;
+  /** Magical darkness: nothing within `dim` is lit. */
+  readonly darkness?: boolean;
+  /** The width of its beam in degrees; none for one that shines all round. */
+  readonly angle?: number;
+}
+
+/** A light on the map (`LightSource` in Atlas). */
+export interface AtlasLight extends AtlasPoint {
+  readonly emission: AtlasEmission;
+  readonly hidden?: boolean;
+  readonly rotation?: number;
+  readonly activeBelowAmbient?: number;
+}
+
+/** A part of the map with ambient light of its own (`LightZone` in Atlas). */
+export interface AtlasLightZone {
+  readonly polygon?: readonly AtlasPoint[];
+  readonly ambient?: number;
+  readonly ambientColor?: string;
+}
+
 /** The parts of an Atlas map token the stage reads (`TokenEntity` in Atlas). */
 export interface AtlasToken {
   readonly id: string;
   readonly kind?: string;
+  readonly x?: number;
+  readonly y?: number;
+  readonly rotation?: number;
+  /** The light it carries. */
+  readonly light?: AtlasEmission;
   readonly imagePath?: string;
   readonly assetId?: string;
   readonly name?: string;
@@ -41,7 +78,15 @@ export interface AtlasMapState {
   readonly mapPath?: string | null;
   /** False while the scene's file is being read: what the state holds then is not the map's. */
   readonly mapLoaded?: boolean;
-  readonly objects?: { readonly tokens?: Readonly<Record<string, AtlasToken>> };
+  readonly objects?: {
+    readonly tokens?: Readonly<Record<string, AtlasToken>>;
+    readonly lights?: Readonly<Record<string, AtlasLight>>;
+    readonly lightZones?: Readonly<Record<string, AtlasLightZone>>;
+  };
+  readonly grid?: { readonly size?: number; readonly unitDistanceOverride?: number } | null;
+  readonly lighting?: { readonly enabled?: boolean; readonly ambient?: number; readonly ambientColor?: string };
+  /** The scene's weather; read with `readSceneWeather`. */
+  readonly weather?: unknown;
   readonly initiative?: { readonly isActive?: boolean; readonly round?: number; readonly entries?: readonly AtlasEntry[] };
   /** The played campaign's values of its player characters (Atlas 0.21): their health off the map too. */
   readonly partyValues?: Readonly<Record<string, unknown>>;
@@ -61,6 +106,10 @@ export interface AtlasMapStore {
 }
 
 export const tokenName = (token: AtlasToken): string => token.name || token.statblockName || '';
+
+/** What the stage reads of a map: Atlas's store changes many times a second (the camera, the pointer), these seldom do. */
+export const partsOf = (map: AtlasMapState): readonly unknown[] =>
+  [map.objects?.tokens, map.initiative, map.mapPath, map.mapLoaded, map.partyValues, map.weather, map.lighting, map.objects?.lights, map.objects?.lightZones, map.grid];
 
 /** Whether the fight is running. */
 export const fightOn = (map: AtlasMapState | undefined): boolean => map?.initiative?.isActive === true;
