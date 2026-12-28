@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { AtlasMapLink } from '../src/atlas/AtlasMapLink';
+import { HealthBook } from '../src/atlas/HealthBook';
+import type { FightMode } from '../src/atlas/NarrativeFight';
 import type { ConditionCatalog } from '../src/atlas/conditionCatalog';
 import type { ConditionDefinition } from '../src/stage/conditions';
 import { changeCondition } from '../src/ui/conditionChange';
 import type { Pulse } from '../src/stage/effects';
 import { readStage } from '../src/stage/stageState';
+import type { Vitals } from '../src/stage/types';
 import { StageStore } from '../src/stage/StageStore';
 
 type State = Record<string, unknown>;
@@ -70,7 +73,7 @@ const fight = (active: string | null, round = 1) => ({
   entries: Object.keys(baseTokens).map((id) => ({ tokenId: id, isActive: id === active })),
 });
 
-function setup(options: { bringsIn?: boolean; who?: 'all' | 'players' } = {}) {
+function setup(options: { arranges?: boolean; who?: 'all' | 'players'; panel?: boolean } = {}) {
   RESOURCES = [];
   const atlas = fakeAtlas({ mapPath: 'atlas-vtt/collections/c/scenes/m.json', objects: { tokens: baseTokens }, initiative: fight(null) });
   const store = new StageStore(null, {}, () => 'sides', () => undefined);
@@ -79,9 +82,18 @@ function setup(options: { bringsIn?: boolean; who?: 'all' | 'players' } = {}) {
   store.add({ path: 'Assets/Brisa.png', name: 'Brisa' });
   const pulses: Pulse[] = [];
   store.onPulse((p) => pulses.push(p));
-  const link = new AtlasMapLink(atlas.app, store, catalog, {
+  const health: Record<string, Vitals> = {};
+  let mode: FightMode | null = null;
+  const link = new AtlasMapLink(atlas.app, store, catalog, new HealthBook(health, () => undefined), {
     turnSpotlight: () => true,
-    bringsIn: () => options.bringsIn ?? false,
+    arranges: () => options.arranges ?? false,
+    panelOpen: () => options.panel ?? true,
+    fightMode: () => mode,
+    setFightMode: (next) => {
+      mode = next;
+    },
+    noRoom: () => undefined,
+    noteOfName: (name) => (name === 'Umbra' ? 'PJ/Umbra.md' : null),
     showcaseWho: () => options.who ?? 'all',
     protagonistTag: () => 'Protagonista',
     portraitOf: (t) => ({ path: t.imagePath ?? '', name: t.name ?? '', assetId: t.assetId ?? null, source: t.imagePath ?? null }),
@@ -91,7 +103,7 @@ function setup(options: { bringsIn?: boolean; who?: 'all' | 'players' } = {}) {
   });
   link.sync();
   const byName = (n: string) => store.get().portraits.find((p) => p.name.startsWith(n))!;
-  return { atlas, store, link, byName, pulses };
+  return { atlas, store, link, byName, pulses, health };
 }
 
 describe('the map players are shown', () => {
@@ -157,7 +169,7 @@ describe('the map players are shown', () => {
   it('lists combatants with no token on the map, without health, and ignores them for the turn', () => {
     const { atlas, link, store } = setup();
     atlas.set({ initiative: { isActive: true, round: 1, entries: [{ name: 'Ari', isActive: true }, { tokenId: 't1', isActive: false }] } });
-    expect(link.combatants().map((c) => [c.name, c.tokenId, c.hp, c.turn])).toEqual([['Ari', null, null, true], ['Kaelen', 't1', { current: 50, max: 50, temp: 0 }, false]]);
+    expect(link.combatants().map((c) => [c.name, c.key, c.hp, c.turn])).toEqual([['Ari', 'entry:Ari', null, true], ['Kaelen', 't1', { current: 50, max: 50, temp: 0 }, false]]);
     expect(store.get().showcase).toBeNull();
     expect(store.get().portraits.some((p) => p.spotlight)).toBe(false);
   });
@@ -211,10 +223,10 @@ describe('following Atlas initiative', () => {
     expect(store.get().portraits.some((p) => p.spotlight)).toBe(false);
   });
 
-  it('brings in a turn holder not on stage, when asked', () => {
-    const { atlas, byName } = setup({ bringsIn: true });
+  it('brings who fights on stage, when it arranges it', () => {
+    const { atlas, byName } = setup({ arranges: true });
     atlas.set({ initiative: fight('t3') });
-    expect(byName('Goblin')).toMatchObject({ spotlight: true, tokenId: 't3' });
+    expect(byName('Goblin')).toMatchObject({ spotlight: true, tokenId: 't3', slot: 4 });
   });
 });
 
@@ -302,5 +314,96 @@ describe('conditions without a token on the map', () => {
     change('Umbra', 'poisoned', null);
     expect(byName('Umbra').conditions.map((c) => c.id)).toEqual(['frightened']);
     expect(byName('Umbra').ownConditions).toEqual({});
+  });
+});
+
+describe('a fight told on the stage', () => {
+  // As Atlas keeps Marco's: the enemy has a token, the party is at the table.
+  const party = (active: string, round = 1) => ({
+    isActive: true,
+    round,
+    entries: [
+      { id: 'e1', tokenId: 't3', name: 'Goblin', isActive: active === 'Goblin' },
+      ...['Umbra', 'Aiden', 'Urkarr'].map((name) => ({ id: `e-${name}`, partyMemberId: `p-${name}`, name, imagePath: `atlas-vtt/tokens/${name}_7.png`, isActive: active === name })),
+    ],
+  });
+  const table = (options: Parameters<typeof setup>[0] = {}) => {
+    const all = setup({ arranges: true, ...options });
+    all.store.clear();
+    all.store.add({ path: 'Assets/Umbra_fullbody.png', name: 'Tabaxi_Umbra_fullbody', notePath: 'PJ/Umbra.md' });
+    all.store.add({ path: 'Assets/Aiden_fullbody.png', name: 'Aiden Fullbody' });
+    all.store.add({ path: 'Assets/Urkarr_fullbody.png', name: 'Urkarr Fullbody' });
+    all.store.add({ path: 'Assets/Gonzalo.png', name: 'Mediano Gonzalo' });
+    const lit = () => all.store.get().portraits.filter((p) => p.spotlight).map((p) => p.name);
+    return { ...all, lit };
+  };
+
+  it('knows players at the table by the portraits already on stage, and follows their turns', () => {
+    const { atlas, lit, store } = table();
+    store.setEffect('turnPortrait', false);
+    atlas.set({ initiative: party('Goblin') });
+    expect(lit()).toEqual(['Goblin']);
+    for (const [name, portrait] of [['Umbra', 'Tabaxi_Umbra_fullbody'], ['Aiden', 'Aiden Fullbody'], ['Urkarr', 'Urkarr Fullbody']] as const) {
+      atlas.set({ initiative: party(name) });
+      expect(lit()).toEqual([portrait]);
+    }
+    expect(store.get().portraits).toHaveLength(5);
+  });
+
+  it('takes who does not fight out of the scene, and back in when it ends', () => {
+    const { atlas, byName, lit } = table();
+    atlas.set({ initiative: party('Umbra') });
+    expect(byName('Mediano').benched).toBe(true);
+    expect(byName('Aiden').benched).toBe(false);
+    atlas.set({ initiative: { ...party('Umbra'), isActive: false } });
+    expect(byName('Mediano').benched).toBe(false);
+    expect(lit()).toEqual([]);
+  });
+
+  it('leaves the stage alone in a fight started with the panel closed, until switched on', () => {
+    const { atlas, store, link, lit } = table({ panel: false });
+    const before = JSON.stringify(store.get().portraits.map((p) => [p.name, p.benched, p.hp]));
+    atlas.set({ initiative: party('Umbra') });
+    expect(JSON.stringify(store.get().portraits.map((p) => [p.name, p.benched, p.hp]))).toBe(before);
+    expect(store.get().showcase).toBeNull();
+    expect(lit()).toEqual([]);
+    link.setNarrative(true);
+    expect(lit()).toEqual(['Tabaxi_Umbra_fullbody']);
+    link.setNarrative(false);
+    expect(lit()).toEqual([]);
+    expect(store.get().showcase).toBeNull();
+  });
+
+  it('does not take a map opened with its fight running for a fight that starts', () => {
+    const { atlas, lit } = table();
+    atlas.set({ mapPath: 'other', mapLoaded: false, initiative: { isActive: false, entries: [] } });
+    atlas.set({ initiative: party('Umbra') });
+    atlas.set({ mapLoaded: true });
+    expect(lit()).toEqual([]);
+  });
+
+  it('keeps the health typed for them, plays their blows and gives it back in the next fight', () => {
+    const { atlas, link, byName, pulses } = table();
+    atlas.set({ initiative: party('Umbra') });
+    expect(link.combatants().find((c) => c.name === 'Umbra')).toMatchObject({ hp: null, ownHp: true });
+    expect(link.setHealth('entry:e-Umbra', 30, 33)).toBe(true);
+    expect(link.changeHp('entry:e-Umbra', -8)).toBe(true);
+    expect(byName('Tabaxi').hp).toEqual({ current: 22, max: 33, temp: 0 });
+    expect(pulses).toEqual([{ kind: 'hit', tokenId: byName('Tabaxi').id, amount: -8 }]);
+    atlas.set({ initiative: { ...party('Umbra'), isActive: false } });
+    expect(byName('Tabaxi')).toMatchObject({ hp: null, health: { current: 22, max: 33 } });
+  });
+
+  it('fills the turn portrait with a player at the table', () => {
+    const { atlas, store } = table();
+    atlas.set({ initiative: party('Aiden') });
+    expect(store.get().showcase?.figures.map((f) => f.path)).toEqual(['Assets/Aiden_fullbody.png']);
+  });
+
+  it('never brings in who is hidden from players', () => {
+    const { atlas, store } = table();
+    atlas.set({ objects: { tokens: { t3: { ...baseTokens.t3, isHidden: true } } }, initiative: party('Goblin') });
+    expect(store.get().portraits.some((p) => p.name === 'Goblin')).toBe(false);
+    expect(store.get().showcase).toBeNull();
   });
 });

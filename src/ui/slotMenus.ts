@@ -72,7 +72,7 @@ export function showSlotMenu(event: MouseEvent, portrait: Portrait, ctx: SlotMen
     void menu.addItem((item) => item.setIcon(icon).setTitle(title).setDisabled(disabled).onClick(onClick));
 
   add(portrait.spotlight ? 'sun-dim' : 'sun', portrait.spotlight ? t('action.spotlightOff') : t('action.spotlightOn'), () => store.spotlight(portrait.id, true));
-  add(portrait.benched ? 'user-check' : 'user-minus', portrait.benched ? t('action.toScene') : t('action.outOfScene'), () => store.bench(portrait.id));
+  add(portrait.benched ? 'user-check' : 'user-minus', portrait.benched ? t('action.toScene') : t('action.outOfScene'), () => store.toggleBench(portrait.id));
   menu.addSeparator();
   add('chevron-left', t('action.left'), () => store.shift(portrait.id, -1), portrait.slot === 0);
   add('chevron-right', t('action.right'), () => store.shift(portrait.id, 1), portrait.slot === SLOT_COUNT - 1);

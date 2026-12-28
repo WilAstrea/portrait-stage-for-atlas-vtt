@@ -111,7 +111,7 @@ export class StageRenderer {
     if (pulse.kind === 'hit') {
       const reduced = this.reducedMotion();
       this.showcase.figureOf(pulse.tokenId)?.hitBy(pulse.amount, reduced);
-      for (const shown of this.shown.values()) if (shown.tokenId === pulse.tokenId) shown.view.hitBy(pulse.amount, reduced);
+      for (const [id, shown] of this.shown) if (shown.tokenId === pulse.tokenId || id === pulse.tokenId) shown.view.hitBy(pulse.amount, reduced);
       return;
     }
     if (pulse.kind === 'flash') {

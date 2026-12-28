@@ -362,6 +362,11 @@
 .aps-combatant-fill { height: 100%; border-radius: 999px; transition: width 300ms ease, background-color 300ms ease; }
 .aps-combatant-controls { display: flex; gap: 4px; align-items: center; }
 .aps-combatant-amount.aps-combatant-amount { width: 64px; flex: none; padding: 2px 6px; height: auto; font-variant-numeric: tabular-nums; }
+.aps-combatant-set.aps-combatant-set { flex: 1; min-width: 0; padding: 2px 6px; height: auto; font-variant-numeric: tabular-nums; }
+.aps-combatant-hp { display: inline-flex; align-items: center; gap: 4px; }
+.aps-edit-hp.aps-edit-hp { padding: 2px; --icon-size: 12px; }
+.aps-narrative.aps-narrative { margin-inline-start: auto; font-weight: normal; }
+.aps-narrative.is-active { background: var(--interactive-accent); color: var(--text-on-accent); }
 .aps-combat-button {
   display: inline-flex;
   align-items: center;
@@ -668,6 +673,9 @@
   transition: opacity var(--aps-duration, 450ms) ease, transform var(--aps-duration, 450ms) var(--aps-ease);
 }
 .aps-stage:not(.is-cinema) .aps-hp { top: auto; bottom: 3cqh; }
+/* Everyone's at once in a fight told on the stage: narrow enough for neighbours to stand side by side. */
+.aps-portrait .aps-hp { width: 15cqh; min-width: 72px; transition: opacity var(--aps-duration, 450ms) ease, transform var(--aps-duration, 450ms) var(--aps-ease), width var(--aps-duration, 450ms) ease; }
+.aps-portrait.is-spotlight .aps-hp { width: 17cqh; border-color: #ffe9b0; }
 .has-hp > .aps-hp { opacity: 1; transform: none; }
 .has-temp-hp > .aps-hp { border-color: #7cc4ff; box-shadow: 0 0 1.2cqh rgba(124, 196, 255, .6); }
 .aps-hp-fill {

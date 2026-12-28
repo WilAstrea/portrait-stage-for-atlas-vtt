@@ -10,6 +10,8 @@ export interface VaultParts {
   readonly scenes: SceneLibrary;
   readonly originals: OriginalFinder;
   readonly catalog: ConditionCatalog;
+  /** A note was renamed or moved. */
+  noteMoved(oldPath: string, newPath: string): void;
   /** The originals the GM chose, by Atlas token copy. */
   originalsChosen(): Record<string, string>;
   /** Files or notes changed: portraits showing Atlas's copies and the turn portrait may have better art now. */
@@ -44,6 +46,7 @@ export function followVault(plugin: Plugin, parts: VaultParts): void {
     app.vault.on('rename', (file, oldPath) => {
       if (!(file instanceof TFile)) return;
       for (const p of store.get().portraits) if (p.notePath === oldPath) store.setNote(p.id, file.path);
+      parts.noteMoved(oldPath, file.path);
       store.renamePath(oldPath, file.path);
       scenes.renamePath(oldPath, file.path);
       const chosen = parts.originalsChosen();

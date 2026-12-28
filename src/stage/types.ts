@@ -63,6 +63,7 @@ export const NO_LIVE: LiveState = { tokenId: null, hp: null, health: null, turn:
 
 /** Whoever holds the turn of a fight, as the turn portrait shows them: their art, health and conditions. */
 export interface ShowcaseFigure {
+  /** Its token's id; for one with no token on the map, its portrait's, else the combatant's own. */
   readonly tokenId: string;
   readonly path: string;
   readonly name: string;
@@ -147,7 +148,7 @@ export const DEFAULT_LOOK: StageLook = {
   vignettePct: 40,
   blurPx: 6,
   spotlightCinema: true,
-  hpMode: 'turn',
+  hpMode: 'always',
   showcaseSide: 'left',
   showcaseHeightPct: 100,
   showcaseWho: 'all',

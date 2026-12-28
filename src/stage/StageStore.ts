@@ -105,8 +105,8 @@ export class StageStore {
   }
 
   /**
-   * Brings a group on stage (the protagonists): who is missing enters on the left, who is out of the
-   * scene steps back in. Says how many did not fit.
+   * Brings a group on stage (the protagonists, a fight): who is missing enters on its side, the left unless
+   * it says otherwise; who is out of the scene steps back in. Says how many did not fit.
    */
   bringIn(images: readonly NewPortrait[]): { added: number; left: number } {
     let state = this.state;
@@ -118,18 +118,23 @@ export class StageStore {
         if (shown.benched) state = ops.toggleBench(state, shown.id);
         continue;
       }
-      const next = ops.addPortrait(state, { ...image, leftFirst: true }, this.prefs.get(image.path), this.layout(), () => crypto.randomUUID());
+      const next = ops.addPortrait(state, { ...image, side: image.side ?? 'left' }, this.prefs.get(image.path), this.layout(), () => crypto.randomUUID());
       if (next.result === 'added') added++;
       else if (next.result === 'full') left++;
       state = next.state;
     }
-    this.set({ ...state, visible: true });
+    if (images.length > 0) this.set({ ...state, visible: true });
     return { added, left };
   }
 
   /** Out of the scene (grey and lower), or back in. */
-  bench(id: string): void {
+  toggleBench(id: string): void {
     this.set(ops.toggleBench(this.state, id));
+  }
+
+  /** These portraits out of the scene, or back in. */
+  bench(ids: readonly string[], benched: boolean): void {
+    this.set(ops.setBenched(this.state, ids, benched));
   }
 
   benchAll(benched: boolean): void {

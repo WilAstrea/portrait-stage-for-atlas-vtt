@@ -5,12 +5,15 @@ import { AtlasAssetResolver } from './atlas/atlasAssets';
 import { AtlasMapLink } from './atlas/AtlasMapLink';
 import type { Combatant } from './atlas/atlasMap';
 import { ConditionCatalog } from './atlas/conditionCatalog';
+import { HealthBook } from './atlas/HealthBook';
 import { knowFileSizes, OriginalFinder } from './atlas/originals';
 import { PlayerWindowBridge } from './atlas/PlayerWindowBridge';
 import { t } from './i18n';
 import { imageUrl, isImageFile } from './images';
 import { registerCommands, type CommandHost } from './commands';
 import { readData, type PluginData, type SoundEvent } from './data';
+import { mapLinkOptions } from './mapLinkOptions';
+import { refreshPictures, upgradeCopies } from './notes/artUpkeep';
 import { CharacterLinks } from './notes/CharacterLinks';
 import { CharacterNotes } from './notes/characterNotes';
 import { StageSettingTab, type SettingsHost } from './settings';
@@ -42,6 +45,7 @@ export default class PortraitStagePlugin extends Plugin implements SettingsHost,
   private catalog!: ConditionCatalog;
   private characters!: CharacterLinks;
   private mapLink!: AtlasMapLink;
+  private health!: HealthBook;
   private sceneActions!: SceneActions;
   private readonly lookListeners = new Set<() => void>();
   private tour: CoachTour | null = null;
@@ -72,16 +76,16 @@ export default class PortraitStagePlugin extends Plugin implements SettingsHost,
     this.sounds = new StageSounds(this.app, this.store, () => this.data.sounds);
     this.register(() => this.sounds.destroy());
     this.catalog = new ConditionCatalog(this.app);
-    this.mapLink = new AtlasMapLink(this.app, this.store, this.catalog, {
-      turnSpotlight: () => this.data.initiativeLink,
-      bringsIn: () => this.data.turnBringsIn,
-      showcaseWho: () => this.data.look.showcaseWho,
-      protagonistTag: () => this.data.protagonistTag,
-      portraitOf: (token) => this.characters.tokenPortrait(token),
-      artOf: (token) => this.characters.artOf(token),
-      tokensOfNote: (path) => this.resolver.tokensOfNote(path),
-      showsPicture: (portraitPath, picture, name) => this.originals.pathFor({ path: picture, name }) === portraitPath,
-    });
+    this.health = new HealthBook(this.data.health, () => this.requestSave());
+    this.mapLink = new AtlasMapLink(this.app, this.store, this.catalog, this.health, mapLinkOptions({
+      data: this.data,
+      characters: this.characters,
+      notes,
+      resolver: this.resolver,
+      originals: this.originals,
+      panelOpen: () => this.panelOpen(),
+      save: () => this.requestSave(),
+    }));
     this.register(this.resolver.onRead(() => this.mapLink.refresh()));
     for (const part of [this.mapLink, this.bridge, this.eyes]) this.register(() => part.destroy());
     this.toolbar = new AtlasToolbar(this.app, this);
@@ -104,13 +108,14 @@ export default class PortraitStagePlugin extends Plugin implements SettingsHost,
           scenes: this.scenes,
           originals: this.originals,
           catalog: this.catalog,
+          noteMoved: (from, to) => this.health.rename(from, to),
           originalsChosen: () => this.data.originals,
           artMayChange: () => {
-            this.upgradeCopies();
+            upgradeCopies(this.store, this.scenes, this.characters);
             this.mapLink.refresh();
           },
         });
-        this.upgradeCopies();
+        upgradeCopies(this.store, this.scenes, this.characters);
         if (this.data.tutorialVersion !== TOUR_VERSION) this.showTutorial();
       },
     });
@@ -121,22 +126,6 @@ export default class PortraitStagePlugin extends Plugin implements SettingsHost,
   }
 
   /**
-   * Portraits and scenes still showing Atlas's 400 px copy of a token (shown before its original was
-   * found, or by an older version) take the original once one is known.
-   */
-  private upgradeCopies(): void {
-    for (const portrait of this.store.get().portraits) {
-      const note = this.characters.noteFor(portrait);
-      if (note) this.store.setNote(portrait.id, note);
-    }
-    for (const portrait of this.store.get().portraits) {
-      const path = this.characters.betterPicture(portrait);
-      if (path !== portrait.path) this.store.replaceImage(portrait.id, { path, name: portrait.name, source: portrait.source ?? portrait.path, notePath: portrait.notePath });
-    }
-    this.scenes.mapPaths((p) => this.characters.betterPicture(p));
-  }
-
-  /**
    * Forgets the originals found or chosen for Atlas tokens and the panel's small copies, and gives every
    * portrait on stage made from a token the picture its note or the vault offers now. Saved scenes keep theirs.
    */
@@ -144,10 +133,7 @@ export default class PortraitStagePlugin extends Plugin implements SettingsHost,
     this.data.originals = {};
     this.originals.invalidate();
     forgetThumbnails();
-    for (const portrait of this.store.get().portraits) {
-      const path = this.characters.freshPicture(portrait);
-      if (path !== portrait.path) this.store.replaceImage(portrait.id, { path, name: portrait.name, source: portrait.source, notePath: portrait.notePath });
-    }
+    refreshPictures(this.store, this.characters);
     this.requestSave();
     new Notice(t('notice.imagesForgotten'));
   }
@@ -160,8 +146,20 @@ export default class PortraitStagePlugin extends Plugin implements SettingsHost,
     return this.mapLink.combatants();
   }
 
-  changeHp(tokenId: string, delta: number): boolean {
-    return this.mapLink.changeHp(tokenId, delta);
+  changeHp(key: string, delta: number): boolean {
+    return this.mapLink.changeHp(key, delta);
+  }
+
+  setHealth(key: string, current: number, max: number): boolean {
+    return this.mapLink.setHealth(key, current, max);
+  }
+
+  narrativeOn(): boolean {
+    return this.mapLink.narrativeOn();
+  }
+
+  setNarrative(on: boolean): void {
+    if (!this.mapLink.setNarrative(on)) new Notice(t('notice.noMap'));
   }
 
   onCombatChange(listener: () => void): () => void {
@@ -260,8 +258,7 @@ export default class PortraitStagePlugin extends Plugin implements SettingsHost,
   showTutorial(): void {
     if (this.tour) return;
     const doc = this.app.workspace.containerEl.ownerDocument;
-    const panelOpen = (): boolean => Array.from(doc.querySelectorAll<HTMLElement>('.aps-panel')).some((el) => el.offsetParent !== null);
-    this.tour = new CoachTour(doc, tourSteps(() => this.openPanel(), panelOpen), t('tour.label'), () => {
+    this.tour = new CoachTour(doc, tourSteps(() => this.openPanel(), () => this.panelOpen()), t('tour.label'), () => {
       this.tour = null;
       if (this.data.tutorialVersion === TOUR_VERSION) return;
       this.data.tutorialVersion = TOUR_VERSION;
@@ -272,7 +269,7 @@ export default class PortraitStagePlugin extends Plugin implements SettingsHost,
 
   settingsChanged(): void {
     this.bridge.setLook({ ...this.data.look });
-    this.upgradeCopies();
+    upgradeCopies(this.store, this.scenes, this.characters);
     this.eyes.rescan();
     for (const listener of this.lookListeners) listener();
     this.requestSave();
@@ -283,6 +280,12 @@ export default class PortraitStagePlugin extends Plugin implements SettingsHost,
     this.data.imagePrefs = this.store.imagePrefs();
     this.data.scenes = [...this.scenes.list()];
     await this.saveData(this.data);
+  }
+
+  /** Whether the GM has the panel in sight, over the map or in the sidebar. */
+  private panelOpen(): boolean {
+    const doc = this.app.workspace.containerEl.ownerDocument;
+    return Array.from(doc.querySelectorAll<HTMLElement>('.aps-panel')).some((el) => el.offsetParent !== null);
   }
 
   /** The panel in the Atlas map last used; in the sidebar when no map is open. */

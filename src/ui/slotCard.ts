@@ -49,7 +49,7 @@ export function drawSlot(grid: HTMLElement, slot: number, portrait: Portrait | u
   const inScene = card.createEl('label', { cls: 'aps-in-scene', attr: { 'aria-label': t('view.inScene.desc') } });
   const check = inScene.createEl('input', { attr: { type: 'checkbox' } });
   check.checked = !portrait.benched;
-  check.addEventListener('change', () => store.bench(portrait.id));
+  check.addEventListener('change', () => store.toggleBench(portrait.id));
   inScene.createSpan({ text: t('view.inScene') });
 
   const thumb = card.createDiv({ cls: 'aps-thumb', attr: { 'aria-label': t('action.spotlight'), role: 'button', tabindex: '0' } });

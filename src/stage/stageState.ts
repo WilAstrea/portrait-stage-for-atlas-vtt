@@ -6,6 +6,7 @@ const SIDES_FILL_ORDER: readonly number[] = [0, 5, 1, 4, 2, 3];
 const SPREAD_FILL_ORDER: readonly number[] = [0, 1, 2, 3, 4, 5];
 /** The party's side: protagonists take the left places first. */
 const LEFT_FILL_ORDER: readonly number[] = [0, 1, 2, 3, 4, 5];
+const RIGHT_FILL_ORDER: readonly number[] = [5, 4, 3, 2, 1, 0];
 
 export const MIN_SCALE = 30;
 export const MAX_SCALE = 160;
@@ -19,6 +20,8 @@ export interface NewPortrait {
   readonly name: string;
   /** A protagonist: stands on the left, the party's side, when there is room. */
   readonly leftFirst?: boolean;
+  /** The side it stands on when there is room, over `leftFirst`: who fights the party faces it from the right. */
+  readonly side?: 'left' | 'right';
   /** The Atlas token it comes from, when it does. */
   readonly assetId?: string | null;
   readonly source?: string | null;
@@ -30,9 +33,9 @@ const clampScale = (scale: number): number => Math.min(MAX_SCALE, Math.max(MIN_S
 const clampOffset = (offset: number): number => Math.round(Math.min(MAX_OFFSET, Math.max(-MAX_OFFSET, offset)) * 10) / 10;
 
 /** The free place a new portrait takes, or null when all are taken. */
-export function freeSlot(state: StageState, layout: LayoutMode, leftFirst = false): number | null {
+export function freeSlot(state: StageState, layout: LayoutMode, side?: 'left' | 'right'): number | null {
   const taken = new Set(state.portraits.map((p) => p.slot));
-  const order = leftFirst ? LEFT_FILL_ORDER : layout === 'sides' ? SIDES_FILL_ORDER : SPREAD_FILL_ORDER;
+  const order = side === 'left' ? LEFT_FILL_ORDER : side === 'right' ? RIGHT_FILL_ORDER : layout === 'sides' ? SIDES_FILL_ORDER : SPREAD_FILL_ORDER;
   return order.find((slot) => !taken.has(slot)) ?? null;
 }
 
@@ -48,7 +51,7 @@ export function addPortrait(
   makeId: () => string,
 ): { state: StageState; result: AddResult } {
   if (portraitOfPath(state, image.path)) return { state, result: 'already' };
-  const slot = freeSlot(state, layout, image.leftFirst === true);
+  const slot = freeSlot(state, layout, image.side ?? (image.leftFirst ? 'left' : undefined));
   if (slot === null) return { state, result: 'full' };
   const portrait: Portrait = {
     id: makeId(),
@@ -100,15 +103,17 @@ export function clearSpotlight(state: StageState): StageState {
   return { ...state, portraits: state.portraits.map((p) => (p.spotlight ? { ...p, spotlight: false } : p)) };
 }
 
-/** Takes a portrait out of the scene (grey, lower, without the spotlight), or brings it back. */
-export const toggleBench = (state: StageState, id: string): StageState =>
-  update(state, id, (p) => ({ ...p, benched: !p.benched, spotlight: false }));
+/** These portraits out of the scene, or back in; the same stage when they are already. */
+export function setBenched(state: StageState, ids: readonly string[], benched: boolean): StageState {
+  if (!state.portraits.some((p) => ids.includes(p.id) && p.benched !== benched)) return state;
+  return { ...state, portraits: state.portraits.map((p) => (ids.includes(p.id) && p.benched !== benched ? { ...p, benched, spotlight: false } : p)) };
+}
 
 /** Everyone out of the scene, or everyone back in. */
-export const benchAll = (state: StageState, benched: boolean): StageState => ({
-  ...state,
-  portraits: state.portraits.map((p) => ({ ...p, benched, spotlight: benched ? false : p.spotlight })),
-});
+export const benchAll = (state: StageState, benched: boolean): StageState => setBenched(state, state.portraits.map((p) => p.id), benched);
+
+/** Takes a portrait out of the scene (grey, lower, without the spotlight), or brings it back. */
+export const toggleBench = (state: StageState, id: string): StageState => setBenched(state, [id], !state.portraits.find((p) => p.id === id)?.benched);
 
 export const toggleFlip = (state: StageState, id: string): StageState => update(state, id, (p) => ({ ...p, flipped: !p.flipped }));
 

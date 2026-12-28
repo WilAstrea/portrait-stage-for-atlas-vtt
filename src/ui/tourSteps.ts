@@ -2,7 +2,7 @@ import { t, type Key } from '../i18n';
 import type { CoachStep } from './CoachTour';
 
 /** The version of the tour: whoever saw an older one is shown this one once. */
-export const TOUR_VERSION = '0.7.0';
+export const TOUR_VERSION = '0.10.0';
 
 const PANEL = '.aps-panel';
 

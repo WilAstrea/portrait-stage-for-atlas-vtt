@@ -16,6 +16,8 @@ export interface CommandHost extends Plugin {
   bringProtagonists(): Promise<void>;
   saveScene(): void;
   loadScene(scene: SavedScene): void;
+  narrativeOn(): boolean;
+  setNarrative(on: boolean): void;
   forgetImages(): void;
 }
 
@@ -31,6 +33,7 @@ export function registerCommands(host: CommandHost): void {
   command('blur', t('command.blur'), () => store.setEffect('blur', !store.get().effects.blur));
   command('rain', t('command.rain'), () => store.setEffect('rain', !store.get().effects.rain));
   command('turn-portrait', t('effects.turnPortrait'), () => store.setEffect('turnPortrait', !store.get().effects.turnPortrait));
+  command('narrative-fight', t('command.narrative'), () => host.setNarrative(!host.narrativeOn()));
   command('shake', t('command.shake'), () => store.pulse({ kind: 'shake' }));
   command('flash', t('command.flash'), () => store.pulse({ kind: 'flash', color: 'white' }));
   command('flash-red', t('command.flashRed'), () => store.pulse({ kind: 'flash', color: 'red' }));

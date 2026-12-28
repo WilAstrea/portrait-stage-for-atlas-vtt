@@ -6,7 +6,7 @@ export interface StageEffects {
   readonly blur: boolean;
   /** Light rain falling in front of everyone. */
   readonly rain: boolean;
-  /** In a fight, whoever holds the turn stands alone, large and lit, between the film bars. */
+  /** In a fight told on the stage, whoever holds the turn stands alone, large and lit, between the film bars. */
   readonly turnPortrait: boolean;
 }
 
@@ -23,7 +23,8 @@ export const FLASH_CSS: Record<FlashColor, string> = {
 
 /**
  * A moment, not a state: the screen shakes or flashes a colour, or a token's health changed by `amount`
- * (negative: damage), which its portrait shows wherever it stands.
+ * (negative: damage), which its portrait shows wherever it stands. `tokenId` is the portrait's own id for one
+ * whose health no token holds.
  */
 export type Pulse =
   | { readonly kind: 'shake' }

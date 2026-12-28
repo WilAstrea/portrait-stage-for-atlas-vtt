@@ -39,7 +39,12 @@ export interface PanelHost extends SlotMenuHost {
   chooseOriginal(portrait: Portrait): void;
   /** The running fight on the map players are shown, in turn order. */
   combatants(): Combatant[];
-  changeHp(tokenId: string, delta: number): boolean;
+  changeHp(key: string, delta: number): boolean;
+  /** The health of a combatant Atlas keeps none for. */
+  setHealth(key: string, current: number, max: number): boolean;
+  /** Whether the stage follows the map's fight, or will once it starts. */
+  narrativeOn(): boolean;
+  setNarrative(on: boolean): void;
   /** Calls `listener` when the fight changed: who is in it, their health, the turn, the map's conditions. */
   onCombatChange(listener: () => void): () => void;
 }
@@ -55,6 +60,8 @@ export class StagePanel {
   private queued = false;
   /** Amounts typed in the fight section, kept while the panel redraws. */
   private readonly amounts = new Map<string, string>();
+  /** The combatants whose health is being typed anew. */
+  private readonly editing = new Set<string>();
 
   /**
    * `assetManager` opens Atlas's asset manager of the map the panel stands in; without it, the host's
@@ -140,7 +147,16 @@ export class StagePanel {
       openNote: (path: string) => host.openNote(path),
     };
     for (let slot = 0; slot < SLOT_COUNT; slot++) drawSlot(grid, slot, state.portraits.find((p) => p.slot === slot), ctx);
-    drawCombat(el, { combatants: () => host.combatants(), changeHp: (id, delta) => host.changeHp(id, delta), amounts: this.amounts });
+    drawCombat(el, {
+      combatants: () => host.combatants(),
+      changeHp: (key, delta) => host.changeHp(key, delta),
+      setHealth: (key, current, max) => host.setHealth(key, current, max),
+      narrativeOn: () => host.narrativeOn(),
+      setNarrative: (on) => host.setNarrative(on),
+      amounts: this.amounts,
+      editing: this.editing,
+      redraw: () => this.schedule(),
+    });
     drawScenes(el, {
       app: this.app,
       scenes: host.scenes,
@@ -176,7 +192,11 @@ export class StagePanel {
     const effects = quick.createDiv({ cls: 'aps-effects' });
     effects.createSpan({ cls: 'aps-effects-label', text: t('effects.title') });
     const { cinema, blur, rain, turnPortrait } = state.effects;
-    iconButton(effects, 'square-user', `${t('effects.turnPortrait')}: ${t('effects.turnPortrait.desc')}`, () => store.setEffect('turnPortrait', !turnPortrait)).toggleClass('is-active', turnPortrait);
+    iconButton(effects, 'square-user', `${t('effects.turnPortrait')}: ${t('effects.turnPortrait.desc')}`, () => {
+      store.setEffect('turnPortrait', !turnPortrait);
+      // Asked for in a fight the stage does not follow yet: it follows it from now on.
+      if (!turnPortrait && !this.host.narrativeOn() && this.host.combatants().length > 0) this.host.setNarrative(true);
+    }).toggleClass('is-active', turnPortrait);
     const autoCinema = !cinema && this.host.look().spotlightCinema && state.portraits.some((p) => p.spotlight);
     const film = iconButton(effects, 'rectangle-horizontal', autoCinema ? t('effects.cinemaAuto') : t('effects.cinema'), () => store.setEffect('cinema', !cinema));
     film.toggleClass('is-active', cinema);
