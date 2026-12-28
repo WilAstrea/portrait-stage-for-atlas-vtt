@@ -101,6 +101,17 @@ export function dominant(conditions: readonly LiveCondition[]): LiveCondition | 
   return best;
 }
 
+/** What a portrait shows: its token's conditions, then its own that the token does not carry. */
+export function shownConditions(
+  token: { readonly conditions?: readonly string[]; readonly conditionValues?: Readonly<Record<string, number>> } | undefined,
+  own: Readonly<Record<string, number>> | undefined,
+  definitions: ReadonlyMap<string, ConditionDefinition>,
+): LiveCondition[] {
+  const carried = token?.conditions ?? [];
+  const added = Object.keys(own ?? {}).filter((id) => !carried.includes(id));
+  return liveConditions([...carried, ...added], { ...own, ...token?.conditionValues }, definitions);
+}
+
 /** A token's conditions as the stage draws them, in the order it gained them, skipping those nobody defines. */
 export function liveConditions(
   ids: readonly string[] | undefined,

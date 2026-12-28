@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.0
+
+- Conditions work without a token: a portrait whose token is not on the map players are shown can be given conditions from its menu, with the same badges and effects. They stay on the portrait until unticked or until it leaves the stage; once its token is on the map, changes go to the token.
+
 ## 0.8.0
 
 - The panel shows each character's health at all times, not only in a fight. The bar on the stage still shows only in a fight, as set.

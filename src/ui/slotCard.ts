@@ -106,9 +106,8 @@ export function drawSlot(grid: HTMLElement, slot: number, portrait: Portrait | u
   iconButton(actions, 'flip-horizontal-2', t('action.flip'), () => store.flip(portrait.id));
   iconButton(actions, 'minus', `${t('action.smaller')} (${portrait.scale}%)`, () => store.resize(portrait.id, portrait.scale - SCALE_STEP));
   iconButton(actions, 'plus', `${t('action.bigger')} (${portrait.scale}%)`, () => store.resize(portrait.id, portrait.scale + SCALE_STEP));
-  const states = iconButton(actions, 'activity', portrait.tokenId ? t('action.conditions') : t('action.conditions.noToken'), (event) => showConditionsMenu(event, portrait, ctx));
+  const states = iconButton(actions, 'activity', t('action.conditions'), (event) => showConditionsMenu(event, portrait, ctx));
   states.toggleClass('is-active', portrait.conditions.length > 0);
-  states.toggleClass('is-faint', portrait.tokenId === null);
   iconButton(actions, 'more-horizontal', t('action.more'), (event) => showSlotMenu(event, portrait, ctx));
 }
 

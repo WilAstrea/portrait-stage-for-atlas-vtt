@@ -64,6 +64,7 @@ export function addPortrait(
     source: image.source ?? null,
     notePath: image.notePath ?? null,
     showHp: true,
+    ownConditions: {},
     ...NO_LIVE,
   };
   return { state: { ...state, portraits: [...state.portraits, portrait] }, result: 'added' };
@@ -135,6 +136,15 @@ export const setNote = (state: StageState, id: string, notePath: string | null):
 
 export const setShowHp = (state: StageState, id: string, showHp: boolean): StageState => update(state, id, (p) => ({ ...p, showHp }));
 
+/** Gives the portrait itself a condition at `level`, or takes it off with null; the same stage when nothing changed. */
+export function setOwnCondition(state: StageState, id: string, conditionId: string, level: number | null): StageState {
+  const own = state.portraits.find((p) => p.id === id)?.ownConditions;
+  if (!own || (own[conditionId] ?? null) === level) return state;
+  const { [conditionId]: _before, ...others } = own;
+  // A new level keeps the condition's place in the order.
+  return update(state, id, (p) => ({ ...p, ownConditions: level === null ? others : { ...own, [conditionId]: level } }));
+}
+
 const sameVitals = (a: Vitals | null, b: Vitals | null): boolean => a === b || (a !== null && b !== null && a.current === b.current && a.max === b.max && a.temp === b.temp);
 
 const sameConditions = (a: LiveState['conditions'], b: LiveState['conditions']): boolean =>
@@ -203,6 +213,11 @@ export const setVisible = (state: StageState, visible: boolean): StageState => (
 
 export const clearStage = (state: StageState): StageState => ({ ...state, portraits: [] });
 
+function readLevels(value: unknown): Record<string, number> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return {};
+  return Object.fromEntries(Object.entries(value).filter((e): e is [string, number] => typeof e[1] === 'number' && Number.isInteger(e[1]) && e[1] > 0));
+}
+
 /** A stored stage, or null for anything that is none (an older or damaged data file). */
 export function readStage(value: unknown): StageState | null {
   if (typeof value !== 'object' || value === null) return null;
@@ -231,6 +246,7 @@ export function readStage(value: unknown): StageState | null {
       source: typeof p.source === 'string' ? p.source : null,
       notePath: typeof p.notePath === 'string' ? p.notePath : null,
       showHp: p.showHp !== false,
+      ownConditions: readLevels(p.ownConditions),
       ...NO_LIVE,
     });
   }
@@ -247,7 +263,7 @@ export function readStage(value: unknown): StageState | null {
 export function sceneOf(state: StageState): ScenePortrait[] {
   return [...state.portraits]
     .sort((a, b) => a.slot - b.slot)
-    .map(({ id: _id, tokenId: _token, hp: _hp, health: _health, turn: _turn, conditions: _conditions, ...rest }) => rest);
+    .map(({ id: _id, tokenId: _token, hp: _hp, health: _health, turn: _turn, conditions: _conditions, ownConditions: _own, ...rest }) => rest);
 }
 
 /**
@@ -258,7 +274,7 @@ export function applyScene(state: StageState, scene: readonly ScenePortrait[], m
   const current = new Map(state.portraits.map((p) => [p.path, p]));
   const portraits = scene.map((p) => {
     const kept = current.get(p.path);
-    return { ...p, id: kept?.id ?? makeId(), tokenId: kept?.tokenId ?? null, hp: kept?.hp ?? null, health: kept?.health ?? null, turn: kept?.turn ?? false, conditions: kept?.conditions ?? [] };
+    return { ...p, id: kept?.id ?? makeId(), tokenId: kept?.tokenId ?? null, hp: kept?.hp ?? null, health: kept?.health ?? null, turn: kept?.turn ?? false, conditions: kept?.conditions ?? [], ownConditions: kept?.ownConditions ?? {} };
   });
   return { ...state, portraits, visible: true };
 }

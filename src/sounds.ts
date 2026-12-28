@@ -52,6 +52,8 @@ export class StageSounds {
     const gained = (p: StageState['portraits'][number]): boolean => p.conditions.some((c) => !old.get(p.id)?.conditions.some((o) => o.id === c.id));
     // A portrait just tied to its token brings the conditions it had: no sound for those.
     if (after.portraits.some((p) => old.get(p.id)?.tokenId === p.tokenId && p.tokenId !== null && gained(p))) return this.play('condition');
+    // Without a token, the portrait's own conditions tell: read from the stage's file at the start, they are not gained.
+    if (after.portraits.some((p) => p.tokenId === null && Object.keys(p.ownConditions).some((id) => old.get(p.id)?.ownConditions[id] === undefined))) return this.play('condition');
   }
 }
 

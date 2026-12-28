@@ -4,17 +4,14 @@ import { t } from '../i18n';
 import type { ConditionDefinition } from '../stage/conditions';
 import type { StageStore } from '../stage/StageStore';
 import { SLOT_COUNT, type Portrait } from '../stage/types';
+import { changeCondition, type ConditionWriter } from './conditionChange';
 import { ImagePickerModal } from './modals';
 import type { App } from 'obsidian';
 
 /** What the slot menus need of the plugin: the map's conditions, and the character's note. */
-export interface SlotMenuHost {
+export interface SlotMenuHost extends ConditionWriter {
   /** The conditions the map players are shown defines, in its system's order. */
   mapConditions(): readonly ConditionDefinition[];
-  /** Gives the token a condition or takes it off, through Atlas's own store (its undo takes it back). */
-  setCondition(tokenId: string, conditionId: string, on: boolean): void;
-  /** Sets the level of a valued condition (Exhaustion 3). */
-  setConditionValue(tokenId: string, conditionId: string, value: number): void;
   linkNote(portrait: Portrait): void;
   unlinkNote(portrait: Portrait): void;
   openNote(path: string): void;
@@ -27,19 +24,11 @@ export interface SlotMenuContext extends SlotMenuHost {
   chooseOriginal(portrait: Portrait): void;
 }
 
-/**
- * The conditions of the map's system, ticked for those its token carries: a pick writes the condition on
- * the token, as Atlas's own condition menu does, and the stage follows the token.
- */
-export function showConditionsMenu(event: MouseEvent, portrait: Portrait, host: SlotMenuHost): void {
+/** The conditions of the map's system, ticked for those the portrait shows: a pick gives or takes one (`changeCondition`). */
+export function showConditionsMenu(event: MouseEvent, portrait: Portrait, ctx: SlotMenuContext): void {
   const menu = new Menu();
-  const tokenId = portrait.tokenId;
-  if (!tokenId) {
-    menu.addItem((item) => item.setTitle(t('action.conditions.noToken')).setIcon('map-pin-off').setDisabled(true));
-    menu.showAtMouseEvent(event);
-    return;
-  }
-  const definitions = host.mapConditions();
+  const change = (id: string, level: number | null | undefined): void => changeCondition(portrait, id, level, ctx.store, ctx);
+  const definitions = ctx.mapConditions();
   if (definitions.length === 0) menu.addItem((item) => item.setTitle(t('conditions.none')).setDisabled(true));
   const carried = new Set(portrait.conditions.map((c) => c.id));
   for (const condition of definitions) {
@@ -49,7 +38,7 @@ export function showConditionsMenu(event: MouseEvent, portrait: Portrait, host: 
       item
         .setTitle(value !== undefined ? `${condition.name} ${value}` : condition.name)
         .setChecked(on)
-        .onClick(() => host.setCondition(tokenId, condition.id, !on));
+        .onClick(() => change(condition.id, on ? null : undefined));
       // Atlas's colour beside the name, as in its own menu.
       const dot = (item as unknown as { dom?: HTMLElement }).dom?.querySelector('.menu-item-icon');
       if (dot?.instanceOf(HTMLElement) && !on) {
@@ -59,9 +48,8 @@ export function showConditionsMenu(event: MouseEvent, portrait: Portrait, host: 
     });
     // A level to raise or lower, as Atlas's own menu steps it: 0 takes the condition off.
     if (on && condition.valued && value !== undefined) {
-      menu.addItem((item) => item.setTitle(t('conditions.up', { name: condition.name, n: value + 1 })).setIcon('chevron-up').onClick(() => host.setConditionValue(tokenId, condition.id, value + 1)));
-      menu.addItem((item) => item.setTitle(t('conditions.down', { name: condition.name, n: value - 1 })).setIcon('chevron-down').onClick(() =>
-        value > 1 ? host.setConditionValue(tokenId, condition.id, value - 1) : host.setCondition(tokenId, condition.id, false)));
+      menu.addItem((item) => item.setTitle(t('conditions.up', { name: condition.name, n: value + 1 })).setIcon('chevron-up').onClick(() => change(condition.id, value + 1)));
+      menu.addItem((item) => item.setTitle(t('conditions.down', { name: condition.name, n: value - 1 })).setIcon('chevron-down').onClick(() => change(condition.id, value > 1 ? value - 1 : null)));
     }
   }
   if (carried.size > 0) {
@@ -70,7 +58,7 @@ export function showConditionsMenu(event: MouseEvent, portrait: Portrait, host: 
       item
         .setTitle(t('conditions.clear'))
         .setIcon('circle-off')
-        .onClick(() => carried.forEach((id) => host.setCondition(tokenId, id, false))),
+        .onClick(() => carried.forEach((id) => change(id, null))),
     );
   }
   menu.showAtMouseEvent(event);

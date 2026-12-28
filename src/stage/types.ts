@@ -28,6 +28,8 @@ export interface Portrait {
   readonly notePath: string | null;
   /** Whether its health bar may show while its token is in a fight. */
   readonly showHp: boolean;
+  /** Conditions given to the portrait itself while it had no token on the map: their level by id (1 for one without levels). */
+  readonly ownConditions: Readonly<Record<string, number>>;
   /** Its token on the map players are shown, found anew whenever the map changes; never saved. */
   readonly tokenId: string | null;
   /** Its health while a fight runs on that map: what the stage's bar shows; never saved. */
@@ -36,7 +38,7 @@ export interface Portrait {
   readonly health: Vitals | null;
   /** Its token holds the turn of the fight now; never saved. */
   readonly turn: boolean;
-  /** Its token's conditions now; never saved. */
+  /** The conditions it shows now, its token's and its own; never saved. */
   readonly conditions: readonly LiveCondition[];
 }
 
@@ -152,7 +154,7 @@ export const DEFAULT_LOOK: StageLook = {
 };
 
 /** A portrait as a saved scene keeps it: everything but the id of its showing and what the map tells now. */
-export type ScenePortrait = Omit<Portrait, 'id' | 'tokenId' | 'hp' | 'health' | 'turn' | 'conditions'>;
+export type ScenePortrait = Omit<Portrait, 'id' | 'tokenId' | 'hp' | 'health' | 'turn' | 'conditions' | 'ownConditions'>;
 
 /** A stage arrangement saved to come back to: who stands where, and how. */
 export interface SavedScene {

@@ -1,5 +1,5 @@
 import type { App, WorkspaceLeaf } from 'obsidian';
-import { liveConditions } from '../stage/conditions';
+import { shownConditions } from '../stage/conditions';
 import type { NewPortrait } from '../stage/stageState';
 import type { StageStore } from '../stage/StageStore';
 import { NO_LIVE, type LiveState, type Portrait, type Showcase, type ShowcaseFigure } from '../stage/types';
@@ -35,11 +35,11 @@ export interface MapLinkOptions {
 }
 
 /**
- * Ties the stage to the map players are shown, read live from the map view's own store (Atlas has no API
- * for it): each portrait finds its token (by the character's note first), and carries its health and
- * conditions; the turn of the fight moves the spotlight and fills the turn portrait; a change of health
- * plays on the portrait. The GM's panel changes health and conditions through the same store actions as
- * the token's own controls, so Atlas's undo takes them back.
+ * Ties the stage to the map players are shown, read live from the map view's own store (Atlas has no API for
+ * it): each portrait finds its token (by the character's note first), and carries its health and conditions,
+ * with those given to the portrait itself; the turn of the fight moves the spotlight and fills the turn
+ * portrait; a change of health plays on the portrait. The GM's panel changes health and conditions through the
+ * same store actions as the token's own controls, so Atlas's undo takes them back.
  */
 export class AtlasMapLink {
   private watched: { readonly store: AtlasMapStore; readonly stop: () => void } | null = null;
@@ -103,7 +103,7 @@ export class AtlasMapLink {
 
   private stageKey(): string {
     const state = this.stage.get();
-    return JSON.stringify([state.effects.turnPortrait, state.portraits.map((p) => [p.id, p.path, p.notePath, p.assetId, p.source, p.name, p.showHp, p.flipped])]);
+    return JSON.stringify([state.effects.turnPortrait, state.portraits.map((p) => [p.id, p.path, p.notePath, p.assetId, p.source, p.name, p.showHp, p.flipped, p.ownConditions])]);
   }
 
   /** The token resources of the watched map: which one is health. */
@@ -190,7 +190,7 @@ export class AtlasMapLink {
       if (!token) {
         // Off the map, a player character still has the health its campaign keeps.
         const health = partyVitals(map?.partyValues, this.characterIds(portrait), resources);
-        if (health) live.set(portrait.id, { ...NO_LIVE, hp: fighting ? health : null, health });
+        live.set(portrait.id, { ...NO_LIVE, hp: fighting ? health : null, health, conditions: shownConditions(undefined, portrait.ownConditions, definitions) });
         continue;
       }
       const health = vitalsOf(token, resources);
@@ -202,7 +202,7 @@ export class AtlasMapLink {
         hp: fighting ? health : null,
         health,
         turn,
-        conditions: liveConditions(token.conditions, token.conditionValues, definitions),
+        conditions: shownConditions(token, portrait.ownConditions, definitions),
       });
     }
     this.stage.setLive(live);
@@ -233,7 +233,7 @@ export class AtlasMapLink {
         flipped: portrait?.flipped ?? false,
         hp: vitalsOf(token, resources),
         showHp: portrait?.showHp ?? true,
-        conditions: liveConditions(token.conditions, token.conditionValues, definitions),
+        conditions: shownConditions(token, portrait?.ownConditions, definitions),
       });
     }
     return figures.length > 0 ? { key: turnKey(map), figures } : null;

@@ -82,7 +82,7 @@ The pulse button lists the conditions of the game system of the map's collection
   - Invisible makes it translucent.
 - **Choosing the effect:** the plugin goes by Atlas's icon first, which is shared across systems, and then by the condition's name in English or Spanish. An unknown condition glows in its own colour.
 
-A portrait shows conditions only when its token is on the map players are shown.
+A portrait with no token on the map players are shown can carry conditions too: they stay on the portrait, through restarts, until you untick them or take it off the stage. Atlas's undo does not reach those. Once its token is on the map, changes go to the token.
 
 ## Fights
 

@@ -71,6 +71,11 @@ export class StageStore {
     this.set(ops.turnSpotlight(this.state, ids));
   }
 
+  /** Gives the portrait itself a condition at `level`, or takes it off with null. */
+  setOwnCondition(id: string, conditionId: string, level: number | null): void {
+    this.set(ops.setOwnCondition(this.state, id, conditionId, level));
+  }
+
   setShowHp(id: string, showHp: boolean): void {
     this.set(ops.setShowHp(this.state, id, showHp));
   }

@@ -64,7 +64,7 @@ describe('moving', () => {
 describe('reading stored stages', () => {
   it('drops broken entries and duplicate places', () => {
     const read = ops.readStage({ portraits: [{ id: 'a', path: 'a.png', slot: 1 }, { id: 'b', path: 'b.png', slot: 1 }, { id: 'c', slot: 2 }, null], visible: false });
-    expect(read).toEqual({ portraits: [{ id: 'a', path: 'a.png', name: 'a.png', slot: 1, flipped: false, scale: 100, spotlight: false, benched: false, offsetPct: 0, assetId: null, source: null, notePath: null, showHp: true, tokenId: null, hp: null, health: null, turn: false, conditions: [] }], visible: false, effects: { cinema: false, blur: false, rain: false, turnPortrait: true }, showcase: null });
+    expect(read).toEqual({ portraits: [{ id: 'a', path: 'a.png', name: 'a.png', slot: 1, flipped: false, scale: 100, spotlight: false, benched: false, offsetPct: 0, assetId: null, source: null, notePath: null, showHp: true, ownConditions: {}, tokenId: null, hp: null, health: null, turn: false, conditions: [] }], visible: false, effects: { cinema: false, blur: false, rain: false, turnPortrait: true }, showcase: null });
     expect(ops.readStage('nope')).toBeNull();
   });
 });

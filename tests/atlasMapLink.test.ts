@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { AtlasMapLink } from '../src/atlas/AtlasMapLink';
 import type { ConditionCatalog } from '../src/atlas/conditionCatalog';
 import type { ConditionDefinition } from '../src/stage/conditions';
+import { changeCondition } from '../src/ui/conditionChange';
 import type { Pulse } from '../src/stage/effects';
+import { readStage } from '../src/stage/stageState';
 import { StageStore } from '../src/stage/StageStore';
 
 type State = Record<string, unknown>;
@@ -252,5 +254,53 @@ describe('Atlas 0.21 player characters', () => {
     state.getState = () => ({ ...original(), setTokensConditionValue: (...args: unknown[]) => calls.push(args) });
     expect(link.setConditionValue('t1', 'frightened', 2)).toBe(true);
     expect(calls).toEqual([[['t1'], 'frightened', 2]]);
+  });
+});
+
+describe('conditions without a token on the map', () => {
+  const writer = (link: AtlasMapLink) => ({
+    setCondition: (token: string, id: string, on: boolean) => void link.setCondition(token, id, on),
+    setConditionValue: (token: string, id: string, value: number) => void link.setConditionValue(token, id, value),
+  });
+  const withUmbra = () => {
+    const all = setup();
+    all.store.add({ path: 'Assets/Umbra.png', name: 'Umbra', assetId: 'a-umbra' });
+    const change = (name: string, id: string, level: number | null | undefined) => changeCondition(all.byName(name), id, level, all.store, writer(all.link));
+    return { ...all, change };
+  };
+
+  it('stay on the portrait, with their level, and Atlas is not written to', () => {
+    const { atlas, byName, change } = withUmbra();
+    change('Umbra', 'poisoned', undefined);
+    change('Umbra', 'frightened', undefined);
+    change('Umbra', 'frightened', 2);
+    expect(byName('Umbra').tokenId).toBeNull();
+    expect(byName('Umbra').conditions.map((c) => [c.name, c.vfx])).toEqual([['Poisoned', 'poison'], ['Frightened 2', 'fear']]);
+    change('Umbra', 'poisoned', null);
+    expect(byName('Umbra').conditions.map((c) => c.id)).toEqual(['frightened']);
+    expect(byName('Kaelen').conditions).toEqual([]);
+    expect(atlas.calls).toEqual([]);
+  });
+
+  it('are saved with the stage, not with scenes, and survive loading one', () => {
+    const { store, byName, change } = withUmbra();
+    change('Umbra', 'frightened', 3);
+    const saved = JSON.parse(JSON.stringify(store.get())) as { portraits: Array<{ name: string }> };
+    expect(readStage(saved)?.portraits.find((p) => p.name === 'Umbra')?.ownConditions).toEqual({ frightened: 3 });
+    const scene = store.scene();
+    expect(scene.every((p) => !('ownConditions' in p))).toBe(true);
+    store.applyScene(scene);
+    expect(byName('Umbra').conditions.map((c) => c.name)).toEqual(['Frightened 3']);
+  });
+
+  it('show beside the token’s once it is on the map, and come off with one press', () => {
+    const { atlas, byName, change } = withUmbra();
+    change('Umbra', 'poisoned', undefined);
+    atlas.set({ objects: { tokens: { ...baseTokens, t4: { id: 't4', name: 'Umbra', assetId: 'a-umbra', conditions: ['frightened', 'poisoned'] } } } });
+    expect(byName('Umbra')).toMatchObject({ tokenId: 't4' });
+    expect(byName('Umbra').conditions.map((c) => c.id)).toEqual(['frightened', 'poisoned']);
+    change('Umbra', 'poisoned', null);
+    expect(byName('Umbra').conditions.map((c) => c.id)).toEqual(['frightened']);
+    expect(byName('Umbra').ownConditions).toEqual({});
   });
 });
