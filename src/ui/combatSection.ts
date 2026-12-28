@@ -1,14 +1,24 @@
 import { setIcon } from 'obsidian';
 import type { Combatant } from '../atlas/atlasMap';
+import type { InitiativeDesk } from '../atlas/InitiativeDesk';
 import { t } from '../i18n';
+import { drawLaunch, drawTurns, type InitiativeContext } from './initiativeSection';
 import { healthText, iconButton, textButton, withTip } from './panelParts';
 
-export interface CombatContext {
+/** The fight on the map players are shown. */
+export interface FightHost {
+  /** Atlas's initiative tracker. */
+  readonly initiative: InitiativeDesk;
+  /** The running fight's combatants, in turn order. */
   combatants(): Combatant[];
   /** Damage (negative) or healing on a combatant's hit points; false when it has none. */
   changeHp(key: string, delta: number): boolean;
   /** The health of a combatant Atlas keeps none for. */
   setHealth(key: string, current: number, max: number): boolean;
+}
+
+export interface CombatContext {
+  readonly fight: FightHost;
   /** Whether the stage follows the map's fight, or will once it starts. */
   narrativeOn(): boolean;
   setNarrative(on: boolean): void;
@@ -23,7 +33,7 @@ export interface CombatContext {
 }
 
 /**
- * The running fight, in Atlas's turn order: each combatant's health, and an amount to deal as damage or
+ * The fight: before it, the button that launches it; once it runs, its turns and, in Atlas's turn order, each combatant's health, and an amount to deal as damage or
  * healing, and whether the stage follows it (a tactical fight needs the screen for its map). It writes the
  * token's hit points as Atlas's own health control does, so the token, its sheet and the stage's health bar
  * follow, and the portrait plays the blow.
@@ -33,16 +43,17 @@ export function drawCombat(el: HTMLElement, ctx: CombatContext): void {
   const title = section.createDiv({ cls: 'aps-section-title' });
   setIcon(title.createSpan({ cls: 'aps-section-icon' }), 'swords');
   title.createSpan({ text: t('combat.title') });
+  const desk = ctx.fight.initiative;
+  const running = desk.running();
+  if (running) title.createSpan({ cls: 'aps-muted', text: t('combat.round', { n: desk.round() }) });
+  const initiative: InitiativeContext = { desk, amounts: ctx.amounts };
+  if (running) drawTurns(section, initiative);
+  else drawLaunch(section, initiative);
   const told = ctx.narrativeOn();
   const modes = section.createDiv({ cls: 'aps-fight-modes' });
   mode(modes, 'drama', t('combat.narrative'), t(told ? 'combat.narrative.on' : 'combat.narrative.off'), told, () => ctx.setNarrative(!told));
   mode(modes, 'square-user', t('effects.turnPortrait'), t('effects.turnPortrait.desc'), ctx.turnPortrait, () => ctx.setTurnPortrait(!ctx.turnPortrait));
-  const combatants = ctx.combatants();
-  if (combatants.length === 0) {
-    section.createDiv({ cls: 'aps-muted aps-combat-none', text: t('combat.none') });
-    return;
-  }
-  for (const combatant of combatants) drawRow(section, combatant, ctx);
+  for (const combatant of ctx.fight.combatants()) drawRow(section, combatant, ctx);
 }
 
 /** One of the ways a fight shows: on or off, what it does in its tip. */
@@ -90,7 +101,7 @@ function drawRow(section: HTMLElement, combatant: Combatant, ctx: CombatContext)
       input.focus();
       return;
     }
-    if (ctx.changeHp(key, sign * amount)) ctx.amounts.delete(key);
+    if (ctx.fight.changeHp(key, sign * amount)) ctx.amounts.delete(key);
     ctx.redraw();
   };
   // Enter deals damage, Shift+Enter heals: the hands stay on the keyboard.
@@ -116,7 +127,7 @@ function drawHealthForm(row: HTMLElement, combatant: Combatant, ctx: CombatConte
   input.addEventListener('input', () => ctx.amounts.set(typed, input.value));
   const save = (): void => {
     const [, first, second] = /^\s*(\d+)\s*(?:\/\s*(\d+)\s*)?$/.exec(input.value) ?? [];
-    if (first === undefined || !ctx.setHealth(key, Number(first), Number(second ?? first))) {
+    if (first === undefined || !ctx.fight.setHealth(key, Number(first), Number(second ?? first))) {
       input.focus();
       return;
     }

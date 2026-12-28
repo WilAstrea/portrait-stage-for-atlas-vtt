@@ -66,7 +66,34 @@ const crowd = () => {
   shots.fight(cast.slice(0, 5).map((p, i) => ({ key: p.id, name: p.name, hp: i === 3 ? null : hp(i), ownHp: i === 3, turn: i === 1, hidden: i === 4 })));
 };
 await shot('crowd', crowd);
+await shot('rolls', () => { window.cast(4); shots.rolls([['Umbra', null], ['Kaelen', null], ['Goblin', 14], ['Skeleton Warrior of the Deep', 9]].map(([name, initiative], i) => ({ id: `r${i}`, name, initiative }))); });
 await shot('six', () => { const cast = window.cast(6); shots.store.setOffset(cast[0].id, 4, 18); shots.store.resize(cast[1].id, 220); shots.store.setOffset(cast[1].id, 0, -90); });
+// A weather setting in and clearing: how much of the stage it covers, every 400 ms.
+if (only.length === 0 || only.includes('transition')) {
+  const page = await open();
+  await page.goto(`file://${join(here, 'shots.html')}`);
+  const cover = async (steps) => {
+    const seen = [];
+    for (let i = 0; i < steps; i++) {
+      seen.push(await page.evaluate(() => {
+        const sheet = document.querySelector('.aps-weather');
+        if (sheet.classList.contains('is-off')) return 0;
+        const { data } = sheet.getContext('2d').getImageData(0, 0, sheet.width, sheet.height);
+        let sum = 0;
+        for (let n = 3; n < data.length; n += 4) sum += data[n];
+        return Math.round((sum / data.length) * 4);
+      }));
+      await page.waitForTimeout(400);
+    }
+    return seen.join(' ');
+  };
+  for (const kind of ['rain', 'mist']) {
+    await page.evaluate((k) => shots.store.setWeather(k), kind);
+    console.log(kind, 'sets in', await cover(9));
+  }
+  await page.evaluate(() => shots.store.setWeather('none'));
+  console.log('clears', await cover(7));
+}
 // The small stage by hand, as the GM uses it.
 if (only.length === 0 || only.includes('hands')) {
   const page = await open();

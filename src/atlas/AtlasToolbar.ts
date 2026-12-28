@@ -1,8 +1,8 @@
-import { setIcon, type App } from 'obsidian';
+import { setIcon, type App, type WorkspaceLeaf } from 'obsidian';
 import { t } from '../i18n';
 import { StagePanel, type PanelHost } from '../ui/StagePanel';
-
 import { ATLAS_VIEW_TYPE } from './atlasView';
+
 /** Atlas's end slot of its main toolbar: always shown, never moved into "More tools" (where Tabletop puts its button too). */
 const TOOLBAR_END = '.atlas-main-toolbar > .atlas-toolbar-end';
 const ITEM_CLASS = 'aps-toolbar-item';
@@ -51,8 +51,7 @@ export class AtlasToolbar {
   /** Opens or closes the panel of the map view last used (or the first open one); false when no map is open. */
   toggleActive(): boolean {
     this.sync();
-    const recent = this.app.workspace.getMostRecentLeaf();
-    const leaf = recent?.view.getViewType() === ATLAS_VIEW_TYPE ? recent : this.app.workspace.getLeavesOfType(ATLAS_VIEW_TYPE)[0];
+    const leaf = this.activeLeaf();
     const entry = leaf ? this.watched.get(leaf.view.containerEl) : undefined;
     if (!entry?.item?.isConnected) return false;
     this.toggle(entry);
@@ -66,9 +65,14 @@ export class AtlasToolbar {
   /** Opens or closes Atlas's asset manager of the map last used (or the first open one); false when there is none. */
   toggleAssetManagerOfActive(): boolean {
     this.sync();
-    const recent = this.app.workspace.getMostRecentLeaf();
-    const leaf = recent?.view.getViewType() === ATLAS_VIEW_TYPE ? recent : this.app.workspace.getLeavesOfType(ATLAS_VIEW_TYPE)[0];
+    const leaf = this.activeLeaf();
     return leaf ? toggleAssetManager(leaf.view as unknown as AtlasStoreView) : false;
+  }
+
+  /** The map view last used, else the first open one. */
+  private activeLeaf(): WorkspaceLeaf | undefined {
+    const recent = this.app.workspace.getMostRecentLeaf();
+    return recent?.view.getViewType() === ATLAS_VIEW_TYPE ? recent : this.app.workspace.getLeavesOfType(ATLAS_VIEW_TYPE)[0];
   }
 
   private watch(root: HTMLElement, view: AtlasStoreView): Watched {

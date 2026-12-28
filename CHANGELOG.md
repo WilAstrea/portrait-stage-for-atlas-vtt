@@ -3,12 +3,14 @@
 ## 1.0.0
 
 - Fights told on the stage: start Atlas's initiative with the stage panel open and the portraits already there are recognised, whoever fights and is missing comes on, the turn moves the spotlight and everyone shows their health. *Tell it on the stage* in the panel switches it off for a tactical fight, when the player screen is the map. A character with no token gets their hit points typed in the panel once.
+- *Roll initiative* in the panel: everyone on stage goes into Atlas's tracker, the enemies roll with their statblocks' modifiers, you type in (or roll) the players' numbers, and the fight starts. Next turn, previous turn and the end of the fight are at hand there too, and as commands.
 - *Turn portrait* sits beside it: on, only the turn holder shows, large; off, everyone is seen.
 - Up to twelve portraits: six places as before, and − / + to add or take away more. They close up to fit.
 - Move and resize from the miniature: drag a portrait anywhere, up and down too, pull its corner or use the wheel. Alt + click puts it back.
-- The Atlas scene's weather passes in front of the portraits (rain, snow, sandstorm, embers, mist, cloud shadows), or choose another for the stage alone. It takes the place of the old rain.
+- The Atlas scene's weather passes in front of the portraits (rain, snow, sandstorm, embers, mist, cloud shadows), or choose another for the stage alone. It takes the place of the old rain, and sets in and clears little by little.
 - The map's dynamic light can fall on the portraits, by where their token stands. Any portrait can be left out.
 - Every D&D 5e condition has its own effect, redrawn: stone that cracks, chains, frost, veins of poison, blinding smoke, a looming shadow for fear, and more.
+- Lighter: moving tokens on a crowded map costs a small part of what it did, a fight no longer rewrites the plugin's data at every blow, and the weather draws nothing with nobody under it.
 - Hold the shake button and it shakes until you let go.
 - The panel's top row is ordered by use: who comes on and whether players see it, then spotlight and effects, and what empties the stage behind ⋯.
 

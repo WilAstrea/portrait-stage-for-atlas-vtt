@@ -4,6 +4,8 @@ import { isImageFile } from './images';
 import type { SceneLibrary } from './stage/SceneLibrary';
 import type { StageStore } from './stage/StageStore';
 import { MAX_PLACES, type SavedScene } from './stage/types';
+import type { FightHost } from './ui/combatSection';
+import { tellLaunch } from './ui/initiativeSection';
 import { PortraitPickerModal, ScenePickerModal } from './ui/modals';
 
 /** What the commands and menus need of the plugin. */
@@ -16,6 +18,7 @@ export interface CommandHost extends Plugin {
   bringProtagonists(): Promise<void>;
   saveScene(): void;
   loadScene(scene: SavedScene): void;
+  readonly fight: FightHost;
   narrativeOn(): boolean;
   setNarrative(on: boolean): void;
   forgetImages(): void;
@@ -35,6 +38,9 @@ export function registerCommands(host: CommandHost): void {
   command('light', t('command.light'), () => store.setEffect('light', !store.get().effects.light));
   command('turn-portrait', t('effects.turnPortrait'), () => store.setEffect('turnPortrait', !store.get().effects.turnPortrait));
   command('narrative-fight', t('command.narrative'), () => host.setNarrative(!host.narrativeOn()));
+  command('launch-initiative', t('initiative.launch'), () => tellLaunch(host.fight.initiative.launch()));
+  command('next-turn', t('initiative.next'), () => host.fight.initiative.next());
+  command('previous-turn', t('initiative.previous'), () => host.fight.initiative.previous());
   command('shake', t('command.shake'), () => store.pulse({ kind: 'shake' }));
   command('flash', t('command.flash'), () => store.pulse({ kind: 'flash', color: 'white' }));
   command('flash-red', t('command.flashRed'), () => store.pulse({ kind: 'flash', color: 'red' }));

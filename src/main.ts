@@ -3,7 +3,6 @@ import { AssetManagerEyes } from './atlas/AssetManagerEyes';
 import { AtlasToolbar } from './atlas/AtlasToolbar';
 import { AtlasAssetResolver } from './atlas/atlasAssets';
 import { AtlasMapLink } from './atlas/AtlasMapLink';
-import type { Combatant } from './atlas/atlasMap';
 import { ConditionCatalog } from './atlas/conditionCatalog';
 import { HealthBook } from './atlas/HealthBook';
 import { knowFileSizes, OriginalFinder } from './atlas/originals';
@@ -24,6 +23,7 @@ import { SceneActions } from './stage/sceneActions';
 import { SceneLibrary } from './stage/SceneLibrary';
 import { StageStore } from './stage/StageStore';
 import { MAX_PLACES, type Portrait, type SavedScene, type StageLook } from './stage/types';
+import type { FightHost } from './ui/combatSection';
 import { CoachTour } from './ui/CoachTour';
 import { TOUR_VERSION, tourSteps } from './ui/tourSteps';
 import { panelInSight } from './ui/panelInSight';
@@ -143,16 +143,8 @@ export default class PortraitStagePlugin extends Plugin implements SettingsHost,
     this.sounds.play(event);
   }
 
-  combatants(): Combatant[] {
-    return this.mapLink.combatants();
-  }
-
-  changeHp(key: string, delta: number): boolean {
-    return this.mapLink.changeHp(key, delta);
-  }
-
-  setHealth(key: string, current: number, max: number): boolean {
-    return this.mapLink.setHealth(key, current, max);
+  get fight(): FightHost {
+    return this.mapLink;
   }
 
   narrativeOn(): boolean {

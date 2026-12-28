@@ -54,6 +54,12 @@ export class PortraitMatcher {
     return notePath ?? this.noteOf(name) ?? `name:${nameKey(name)}`;
   }
 
+  /** What a portrait's character is called: its note's name, else the portrait's own. */
+  characterName({ notePath, name }: Pick<Portrait, 'notePath' | 'name'>): string {
+    const note = notePath ?? this.noteOf(name);
+    return note ? note.replace(/^.*\//, '').replace(/\.md$/, '') : name;
+  }
+
   /** The token a portrait shows: by the character's note, the library token, the picture, then the name. */
   tokenOf(portrait: Portrait, tokens: readonly AtlasToken[]): AtlasToken | undefined {
     const visible = tokens.filter((t) => !t.isHidden);
@@ -69,7 +75,11 @@ export class PortraitMatcher {
 
   /** The running fight's combatants in the tracker's order, each with its portrait; none outside a fight. */
   fighters(map: AtlasMapState | undefined, portraits: readonly Portrait[]): Fighter[] {
-    if (!fightOn(map)) return [];
+    return fightOn(map) ? this.combatants(map, portraits) : [];
+  }
+
+  /** The same of whoever is in the tracker, before the fight too. */
+  combatants(map: AtlasMapState | undefined, portraits: readonly Portrait[]): Fighter[] {
     const tokens = map?.objects?.tokens ?? {};
     const entries = map?.initiative?.entries ?? [];
     const own = new Map<AtlasEntry, Portrait | undefined>();
@@ -136,6 +146,9 @@ export class PortraitMatcher {
     return note;
   }
 }
+
+/** Whether a portrait's name is the character's, or holds it. */
+export const sameCharacter = (name: string, portraitName: string): boolean => matchTier(nameWords(name), nameWords(portraitName)) <= LOOSEST_NAME;
 
 /** The portrait named most like `name`; none when two are equally close. */
 function closestName(name: string, portraits: readonly Portrait[]): Portrait | undefined {

@@ -90,6 +90,7 @@ A portrait with no token on the map players are shown can carry conditions too: 
 ## Fights
 
 - **Told on the stage:** start the initiative with the stage panel open and the fight plays with portraits: those already there are recognised, whoever is missing comes on, the turn holder takes the spotlight and everyone shows their health. *Tell it on the stage* switches it off, for a tactical fight that needs the player screen for the map. Fights by sides have no single turn holder in Atlas, so there the spotlight does not move.
+- **Launching it:** *Roll initiative* in the panel puts everyone on stage in Atlas's tracker by the rules of your system. Enemies roll, with their statblocks' modifiers; for the players, type in what they rolled or press the die. Portraits on the left half with no token count as players. Then *Next turn* moves the fight on.
 - **Turn portrait:** the turn holder stands large between the film bars, on the left or right, with a soft glow.
   - It uses the portrait's art, then the character note's art, then the token's original image.
   - Switch it on or off in the panel's fight section. Off, everyone is seen.

@@ -23,11 +23,20 @@ draw();
 
 let fight: unknown[] = [];
 let told = false;
+let rolls: Array<{ id: string; name: string; initiative: number | null }> = [];
+const desk = {
+  running: () => fight.length > 0, round: () => 2, numbered: () => true, waiting: () => rolls, prepared: () => rolls.length > 0,
+  set: (id: string, initiative: number) => {
+    rolls = rolls.map((r) => (r.id === id ? { ...r, initiative } : r));
+    combat.forEach((l) => l());
+  },
+  start: () => (console.log('START', JSON.stringify(rolls)), 'started'), launch: () => 'waiting',
+};
 const combat = new Set<() => void>();
 const nothing = (): (() => void) => () => undefined;
 const host = new Proxy({
   store, scenes, look: () => look, onLookChange: nothing, onPlayerWindowChange: nothing, playerWindowShowing: () => true, playerAspect: () => 16 / 9,
-  combatants: () => fight, narrativeOn: () => told, mapConditions: () => [],
+  fight: { combatants: () => fight, changeHp: () => true, setHealth: () => true, initiative: desk }, narrativeOn: () => told, mapConditions: () => [],
   setNarrative: (on: boolean) => {
     told = on;
     combat.forEach((l) => l());
@@ -48,6 +57,10 @@ new StagePanel(app as never, host as never).mount(document.getElementById('panel
       const definitions = new Map(conditions.map(([name, color, icon]) => [name, { id: name, name, color, icon, valued: value !== undefined }]));
       return [p.id, { ...NO_LIVE, ...rest, conditions: liveConditions([...definitions.keys()], value === undefined ? undefined : Object.fromEntries([...definitions.keys()].map((k) => [k, value])), definitions) }];
     })));
+  },
+  rolls(entries: typeof rolls) {
+    rolls = entries;
+    combat.forEach((l) => l());
   },
   fight(entries: unknown[]) {
     fight = entries;

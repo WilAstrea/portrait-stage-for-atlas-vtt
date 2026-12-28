@@ -40,11 +40,17 @@ export function readSceneWeather(value: unknown): SceneWeather | null {
   return read.density > 0 ? read : null;
 }
 
+/** A weather to draw, over the whole stage or the figures alone. */
+export interface ShownWeather {
+  readonly weather: SceneWeather;
+  readonly over: 'stage' | 'figures';
+}
+
 /**
  * What the stage draws: its own weather over all of it, or the scene's over the figures alone, since Atlas
  * already draws it over the map behind them.
  */
-export function shownWeather(choice: StageWeather, scene: SceneWeather | null): { readonly weather: SceneWeather; readonly over: 'stage' | 'figures' } | null {
+export function shownWeather(choice: StageWeather, scene: SceneWeather | null): ShownWeather | null {
   if (choice === 'none') return null;
   if (choice === 'scene') return scene && { weather: scene, over: 'figures' };
   return { weather: { kind: choice, ...OWN[choice] }, over: 'stage' };

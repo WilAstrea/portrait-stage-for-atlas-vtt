@@ -165,6 +165,16 @@ export function setLive(state: StageState, live: ReadonlyMap<string, LiveState>)
   return changed ? { ...state, portraits } : state;
 }
 
+/** Whether two states differ in nothing but the light on their portraits. */
+export function sameButLight(a: StageState, b: StageState): boolean {
+  if (a === b || a.portraits === b.portraits || a.portraits.length !== b.portraits.length) return false;
+  if (a.places !== b.places || a.visible !== b.visible || a.effects !== b.effects || a.showcase !== b.showcase) return false;
+  return a.portraits.every((p, i) => {
+    const q = b.portraits[i];
+    return q !== undefined && (Object.keys(p) as Array<keyof Portrait>).every((key) => key === 'light' || p[key] === q[key]);
+  });
+}
+
 const sameShowcase = (a: Showcase | null, b: Showcase | null): boolean =>
   a === b ||
   (a !== null &&

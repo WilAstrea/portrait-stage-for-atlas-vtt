@@ -385,6 +385,14 @@
 .aps-combatant-set.aps-combatant-set { flex: 1; min-width: 0; padding: 2px 6px; height: auto; font-variant-numeric: tabular-nums; }
 .aps-combatant-hp { display: inline-flex; align-items: center; gap: 4px; }
 .aps-edit-hp.aps-edit-hp { padding: 2px; --icon-size: 12px; }
+/* The fight's own buttons: the one that moves it on is the large one. */
+.aps-turns { display: flex; align-items: center; gap: 6px; }
+.aps-turns .aps-text-button { flex: 1; justify-content: center; }
+.aps-rolls { display: flex; flex-direction: column; gap: 2px; }
+.aps-roll { display: flex; align-items: center; gap: 4px; padding: 2px 0; }
+.aps-roll .aps-combatant-name { flex: 1; min-width: 0; font-weight: normal; }
+.aps-roll-number.aps-roll-number { width: 56px; flex: none; padding: 2px 6px; height: auto; text-align: center; font-variant-numeric: tabular-nums; }
+.aps-roll-number.is-missing { border-color: var(--interactive-accent); }
 /* How the fight shows: two ways, side by side, on or off. */
 .aps-fight-modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 6px; }
 .aps-mode.aps-mode { justify-content: center; font-weight: normal; }
@@ -419,7 +427,7 @@
 }
 .aps-backdrop, .aps-vignette, .aps-cast, .aps-flash { position: absolute; inset: 0; }
 /* The map behind the portraits, out of focus. */
-.aps-backdrop { z-index: 0; backdrop-filter: blur(0px); transition: backdrop-filter var(--aps-duration, 450ms) ease; }
+.aps-backdrop { z-index: 0; transition: backdrop-filter var(--aps-duration, 450ms) ease; }
 .aps-stage.is-blur .aps-backdrop { backdrop-filter: blur(var(--aps-blur, 6px)); }
 /* Darker edges while someone is on stage, so the portraits stand apart from the map. */
 .aps-vignette {

@@ -17,6 +17,8 @@ interface Mote {
   /** Its own pace and its own moment, so no two keep step. */
   readonly pace: number;
   readonly phase: number;
+  /** How far the weather sets in before it comes, 0 to 1. */
+  readonly joins: number;
 }
 
 interface Look {
@@ -57,6 +59,8 @@ const LOOKS: Readonly<Record<WeatherKind, Look>> = {
 const MARGIN = 80;
 const MOTES_MAX = 2600;
 const SPRITE = 128;
+/** The last of them come this much before the weather is all there, each growing to its size meanwhile. */
+const GROWS = 0.25;
 
 /**
  * The stage's own drawing of a weather, on any canvas: particles in a few depths and soft banks, all carried by
@@ -70,6 +74,7 @@ export class WeatherPainter {
   private readonly pace: number;
   private readonly sprite: HTMLCanvasElement | null;
   private time = 0;
+  private level = 1;
 
   constructor(readonly weather: SceneWeather, readonly width: number, readonly height: number) {
     this.look = LOOKS[weather.kind];
@@ -95,16 +100,16 @@ export class WeatherPainter {
   }
 
   private mote(depth: number, size: number): Mote {
-    return { x: Math.random() * this.spanX, y: Math.random() * this.spanY, depth, size, pace: 0.8 + Math.random() * 0.4, phase: Math.random() * Math.PI * 2 };
+    return { x: Math.random() * this.spanX, y: Math.random() * this.spanY, depth, size, pace: 0.8 + Math.random() * 0.4, phase: Math.random() * Math.PI * 2, joins: Math.random() * (1 - GROWS) };
   }
 
-  /** `seconds` later, over a cleared canvas of `width` × `height`. */
-  draw(ctx: CanvasRenderingContext2D, seconds: number): void {
+  /** `seconds` later, over a canvas of `width` × `height`; `level` says how far it has set in, 0 to 1. */
+  draw(ctx: CanvasRenderingContext2D, seconds: number, level: number): void {
     this.time += seconds;
-    ctx.clearRect(0, 0, this.width, this.height);
+    this.level = level;
     const { veil, streak, depths } = this.look;
     if (veil) {
-      ctx.fillStyle = `rgba(${veil.color}, ${veil.alpha * (0.4 + 0.6 * this.weather.density)})`;
+      ctx.fillStyle = `rgba(${veil.color}, ${veil.alpha * level * (0.4 + 0.6 * this.weather.density)})`;
       ctx.fillRect(0, 0, this.width, this.height);
     }
     this.drawBanks(ctx, seconds);
@@ -121,12 +126,19 @@ export class WeatherPainter {
     });
   }
 
+  /** How much of its size a mote has yet, 0 before it comes. */
+  private grown(mote: Mote): number {
+    return Math.min(1, Math.max(0, (this.level - mote.joins) / GROWS));
+  }
+
   private drawStreaks(ctx: CanvasRenderingContext2D, depth: Depth, index: number, [short, long]: readonly [number, number]): void {
     const length = (short + (long - short) * this.weather.speed) * depth.size;
     ctx.beginPath();
     for (const mote of this.motes) {
       if (mote.depth !== index) continue;
-      const [x, y, reach] = [mote.x - MARGIN, mote.y - MARGIN, length * mote.pace];
+      const reach = length * mote.pace * this.grown(mote);
+      if (reach === 0) continue;
+      const [x, y] = [mote.x - MARGIN, mote.y - MARGIN];
       ctx.moveTo(x, y);
       ctx.lineTo(x + this.wind.x * reach, y + this.wind.y * reach);
     }
@@ -141,8 +153,9 @@ export class WeatherPainter {
     ctx.beginPath();
     for (const mote of this.motes) {
       if (mote.depth !== index) continue;
+      const r = 2.3 * depth.size * mote.size * this.grown(mote);
+      if (r === 0) continue;
       const [x, y] = this.swayed(mote, depth);
-      const r = 2.3 * depth.size * mote.size;
       ctx.moveTo(x + r, y);
       ctx.ellipse(x, y, r, r * 0.86, mote.phase, 0, Math.PI * 2);
     }
@@ -153,8 +166,9 @@ export class WeatherPainter {
     ctx.globalCompositeOperation = 'lighter';
     for (const mote of this.motes) {
       if (mote.depth !== index || !this.sprite) continue;
+      const r = 1.7 * depth.size * mote.size * this.grown(mote);
+      if (r === 0) continue;
       const [x, y] = this.swayed(mote, depth);
-      const r = 1.7 * depth.size * mote.size;
       const glow = depth.alpha * (0.55 + 0.45 * Math.sin(this.time * 5 * mote.pace + mote.phase));
       ctx.globalAlpha = glow * 0.55;
       ctx.drawImage(this.sprite, x - r * 5, y - r * 5, r * 10, r * 10);
@@ -170,7 +184,7 @@ export class WeatherPainter {
     const banks = this.look.banks;
     if (!banks || !this.sprite) return;
     const kindPace = this.weather.kind === 'sand' ? 0.16 : 1;
-    ctx.globalAlpha = banks.alpha * (0.25 + 0.75 * this.weather.density);
+    ctx.globalAlpha = banks.alpha * this.level * (0.25 + 0.75 * this.weather.density);
     for (const bank of this.banks) {
       const [w, h] = [this.width * bank.size, this.height * bank.size * 0.8];
       // They cross the whole stage and as much again as they are wide.

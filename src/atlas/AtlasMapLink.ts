@@ -11,6 +11,7 @@ import { asToken, PortraitMatcher, type Fighter } from './fighters';
 import { partyVitals } from './health';
 import type { HealthBook } from './HealthBook';
 import { HitWatcher } from './HitWatcher';
+import { InitiativeDesk } from './InitiativeDesk';
 import { lightAt } from './mapLight';
 import { NarrativeFight } from './NarrativeFight';
 import { writeCondition, writeConditionValue, writeHp, writePartyHp } from './tokenWrites';
@@ -44,6 +45,8 @@ export class AtlasMapLink {
   private readonly stops: Array<() => void>;
   private readonly matcher: PortraitMatcher;
   private readonly narrative: NarrativeFight;
+  /** Atlas's initiative tracker, for the panel. */
+  readonly initiative: InitiativeDesk;
   private readonly hits: HitWatcher;
 
   constructor(
@@ -55,6 +58,7 @@ export class AtlasMapLink {
   ) {
     this.hits = new HitWatcher(stage);
     this.matcher = new PortraitMatcher(options);
+    this.initiative = new InitiativeDesk(app, stage, catalog, this.matcher, () => this.watched?.store);
     this.narrative = new NarrativeFight(stage, {
       panelOpen: () => options.panelOpen(),
       arranges: () => options.arranges(),
@@ -67,7 +71,7 @@ export class AtlasMapLink {
     this.stops = [
       // Portraits added or tied to a note find their tokens at once; the turn portrait follows its switch.
       stage.subscribe(() => {
-        // Only what ties portraits to tokens, or the turn portrait's switch: the stage's own live updates change neither.
+        // Only what ties portraits to tokens, or the switches of the turn portrait and the light: the stage's own live updates change neither.
         const key = this.stageKey();
         if (key === this.lastStageKey) return;
         this.lastStageKey = key;
@@ -105,7 +109,7 @@ export class AtlasMapLink {
 
   private stageKey(): string {
     const state = this.stage.get();
-    return JSON.stringify([state.effects.turnPortrait, state.portraits.map((p) => [p.id, p.path, p.notePath, p.assetId, p.source, p.name, p.showHp, p.flipped, p.ownConditions])]);
+    return JSON.stringify([state.effects.turnPortrait, state.effects.light, state.portraits.map((p) => [p.id, p.path, p.notePath, p.assetId, p.source, p.name, p.showHp, p.flipped, p.ownConditions])]);
   }
 
   /** The token resources of the watched map: which one is health. */
@@ -223,7 +227,9 @@ export class AtlasMapLink {
     const map = this.watched?.store.getState();
     const tokens = Object.values(map?.objects?.tokens ?? {});
     this.stage.setSceneWeather(readSceneWeather(map?.weather));
-    const lightOf = (token: AtlasToken | undefined): string | null => lightAt(map, token, this.catalog.unitDistanceForMap(map?.mapPath));
+    // Worked out only while the stage shows it: it changes with every step of a torch.
+    const lit = this.stage.get().effects.light;
+    const lightOf = (token: AtlasToken | undefined): string | null => (lit ? lightAt(map, token, this.catalog.unitDistanceForMap(map?.mapPath)) : null);
     this.narrative.follow(map);
     const told = this.narrative.on(map);
     if (told) this.narrative.arrange(this.matcher.fighters(map, this.stage.get().portraits));
@@ -271,7 +277,7 @@ export class AtlasMapLink {
   }
 
   private tell(): void {
-    const summary = JSON.stringify([this.combatants(), this.mapConditions().length, this.narrativeOn()]);
+    const summary = JSON.stringify([this.combatants(), this.mapConditions().length, this.narrativeOn(), this.initiative.waiting(), this.initiative.round()]);
     if (summary === this.summary) return;
     this.summary = summary;
     for (const listener of this.listeners) listener();
