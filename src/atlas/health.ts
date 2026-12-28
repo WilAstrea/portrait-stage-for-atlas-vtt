@@ -52,12 +52,6 @@ export function vitalsOf(token: { readonly resources?: Resources }, definitions:
   return { current: hp.fills ? Math.max(0, max - current) : current, max, temp };
 }
 
-
-/**
- * The token's resources after damage (negative) or healing, as Atlas's own health control and Combat+ write
- * them: damage takes temporary hit points first; health that fills with damage (Daggerheart's marks) counts
- * up. Kept between 0 and its maximum. Null when the token has no health or nothing changes.
- */
 /**
  * The resources the played campaign keeps for the player character `characterId` (`partyValues` in Atlas
  * 0.21, by `JSON.stringify([campaignId, characterId, resourceKey])`), as a token's `resources` record:
@@ -79,6 +73,21 @@ export function partyResources(values: Readonly<Record<string, unknown>> | undef
   return Object.keys(resources).length > 0 ? resources : null;
 }
 
+/** The health the campaign keeps for the first of `characterIds` it keeps any for; null when for none. */
+export function partyVitals(values: Readonly<Record<string, unknown>> | undefined, characterIds: readonly string[], definitions: readonly ResourceDefinition[]): Vitals | null {
+  for (const id of characterIds) {
+    const resources = partyResources(values, id);
+    const vitals = resources ? vitalsOf({ resources }, definitions) : null;
+    if (vitals) return vitals;
+  }
+  return null;
+}
+
+/**
+ * The token's resources after damage (negative) or healing, as Atlas's own health control and Combat+ write
+ * them: damage takes temporary hit points first; health that fills with damage (Daggerheart's marks) counts
+ * up. Kept between 0 and its maximum. Null when the token has no health or nothing changes.
+ */
 export function healthChange(token: { readonly resources?: Resources }, definitions: readonly ResourceDefinition[], delta: number): Record<string, unknown> | null {
   const resources: Record<string, { current?: unknown; max?: unknown } | undefined> = { ...(token.resources ?? {}) };
   const hp = hpResourceOf(resources, definitions);

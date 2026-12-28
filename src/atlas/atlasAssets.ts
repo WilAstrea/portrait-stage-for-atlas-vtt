@@ -64,6 +64,13 @@ export class AtlasAssetResolver {
   private readonly cache = new Map<string, AtlasImage>();
   /** Whether the whole library was read since the last `forget`. */
   private scanned = false;
+  /** Grows with every `forget`: a reading one overtook does not count as whole. */
+  private changes = 0;
+  /** The library tokens that link each note, as the last whole reading found them. */
+  private byNote = new Map<string, string[]>();
+  /** A reading of the whole library under way, started by `tokensOfNote`. */
+  private reading = false;
+  private readonly readListeners = new Set<() => void>();
 
   constructor(private readonly app: App) {}
 
@@ -76,6 +83,7 @@ export class AtlasAssetResolver {
   forget(): void {
     this.cache.clear();
     this.scanned = false;
+    this.changes += 1;
   }
 
   /** The picture of the Atlas token with `assetId` (its card's `data-asset-id`), or null. */
@@ -91,6 +99,27 @@ export class AtlasAssetResolver {
     }
     if (!this.scanned) await this.scan();
     return this.cache.get(assetId) ?? null;
+  }
+
+  /** Calls `listener` when a reading of the library `tokensOfNote` started has ended. */
+  onRead(listener: () => void): () => void {
+    this.readListeners.add(listener);
+    return () => this.readListeners.delete(listener);
+  }
+
+  /**
+   * The ids of the library tokens that link the note at `path`, as last read. The first question, and the
+   * first after the library changed, reads it in the background; `onRead` tells when to ask again.
+   */
+  tokensOfNote(path: string): readonly string[] {
+    if (!this.scanned && !this.reading) {
+      this.reading = true;
+      void this.scan().finally(() => {
+        this.reading = false;
+        for (const listener of this.readListeners) listener();
+      });
+    }
+    return this.byNote.get(path) ?? [];
   }
 
   /** Every token whose tags include `tag`, by name, read afresh. */
@@ -110,6 +139,7 @@ export class AtlasAssetResolver {
   }
 
   private async scan(): Promise<void> {
+    const changes = this.changes;
     this.cache.clear();
     const tagNames: TagNames = new Map();
     for (const file of this.recordFiles()) {
@@ -133,7 +163,10 @@ export class AtlasAssetResolver {
         if (image) this.cache.set(id, image);
       }
     }
+    if (changes !== this.changes) return;
     this.scanned = true;
+    this.byNote = new Map();
+    for (const { id, notePath } of this.cache.values()) if (notePath) this.byNote.set(notePath, [...(this.byNote.get(notePath) ?? []), id]);
   }
 
   private async tagNamesOf(collection: string | null, memo: TagNames = new Map()): Promise<Map<string, string>> {

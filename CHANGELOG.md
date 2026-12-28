@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.0
+
+- The panel shows each character's health at all times, not only in a fight. The bar on the stage still shows only in a fight, as set.
+- A party character whose token is not on the map shows the health its campaign keeps even when its portrait was not made from a library token: it is found by the character's note.
+- Temporary hit points show under the portrait too.
+
 ## 0.7.1
 
 - Fixed: a picture named only after a kind of character ("mediano.jpeg", "hobbit.png") was taken as the original of every token that begins with that word ("Mediano Juan", "Mediano Esmeralda"…), so the eye button showed the same portrait for all of them. A lone word at the start of a longer name no longer counts as a match; "Aiden.png" still finds "Aiden Fullbody".

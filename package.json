@@ -1,6 +1,6 @@
 {
   "name": "atlas-portrait-stage",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "description": "Portrait Stage for Atlas VTT",
   "main": "main.js",
   "scripts": {

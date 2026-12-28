@@ -30,8 +30,10 @@ export interface Portrait {
   readonly showHp: boolean;
   /** Its token on the map players are shown, found anew whenever the map changes; never saved. */
   readonly tokenId: string | null;
-  /** Its token's health on that map now; never saved. */
+  /** Its health while a fight runs on that map: what the stage's bar shows; never saved. */
   readonly hp: Vitals | null;
+  /** Its health now, in a fight or out of one, its token on the map or off it: what the panel shows; never saved. */
+  readonly health: Vitals | null;
   /** Its token holds the turn of the fight now; never saved. */
   readonly turn: boolean;
   /** Its token's conditions now; never saved. */
@@ -50,11 +52,12 @@ export interface Vitals {
 export interface LiveState {
   readonly tokenId: string | null;
   readonly hp: Vitals | null;
+  readonly health: Vitals | null;
   readonly turn: boolean;
   readonly conditions: readonly LiveCondition[];
 }
 
-export const NO_LIVE: LiveState = { tokenId: null, hp: null, turn: false, conditions: [] };
+export const NO_LIVE: LiveState = { tokenId: null, hp: null, health: null, turn: false, conditions: [] };
 
 /** Whoever holds the turn of a fight, as the turn portrait shows them: their art, health and conditions. */
 export interface ShowcaseFigure {
@@ -149,7 +152,7 @@ export const DEFAULT_LOOK: StageLook = {
 };
 
 /** A portrait as a saved scene keeps it: everything but the id of its showing and what the map tells now. */
-export type ScenePortrait = Omit<Portrait, 'id' | 'tokenId' | 'hp' | 'turn' | 'conditions'>;
+export type ScenePortrait = Omit<Portrait, 'id' | 'tokenId' | 'hp' | 'health' | 'turn' | 'conditions'>;
 
 /** A stage arrangement saved to come back to: who stands where, and how. */
 export interface SavedScene {

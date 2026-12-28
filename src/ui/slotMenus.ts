@@ -101,7 +101,7 @@ export function showSlotMenu(event: MouseEvent, portrait: Portrait, ctx: SlotMen
     new ImagePickerModal(ctx.app, (file) => store.replaceImage(portrait.id, { path: file.path, name: portrait.name, notePath: portrait.notePath })).open(),
   );
   if (isAtlasCopy(portrait.path) || portrait.source) add('image-up', t('action.original'), () => ctx.chooseOriginal(portrait));
-  if (portrait.hp) add(portrait.showHp ? 'heart-off' : 'heart', portrait.showHp ? t('action.hideHp') : t('action.showHp'), () => store.setShowHp(portrait.id, !portrait.showHp));
+  if (portrait.health) add(portrait.showHp ? 'heart-off' : 'heart', portrait.showHp ? t('action.hideHp') : t('action.showHp'), () => store.setShowHp(portrait.id, !portrait.showHp));
   menu.addSeparator();
   menu.addItem((item) =>
     item

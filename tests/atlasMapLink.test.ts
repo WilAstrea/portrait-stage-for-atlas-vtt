@@ -84,6 +84,7 @@ function setup(options: { bringsIn?: boolean; who?: 'all' | 'players' } = {}) {
     protagonistTag: () => 'Protagonista',
     portraitOf: (t) => ({ path: t.imagePath ?? '', name: t.name ?? '', assetId: t.assetId ?? null, source: t.imagePath ?? null }),
     artOf: (t) => (t.id === 't3' ? 'Assets/Goblin.png' : null),
+    tokensOfNote: (path) => (path === 'PJ/Umbra.md' ? ['a-umbra-old', 'a-umbra'] : []),
     showsPicture: () => false,
   });
   link.sync();
@@ -225,6 +226,22 @@ describe('Atlas 0.21 player characters', () => {
       initiative: fight('t1'),
     });
     expect(umbra()).toMatchObject({ tokenId: null, hp: { current: 9, max: 33, temp: 0 } });
+  });
+
+  it('finds that health by the character’s note when the portrait came from no library token', () => {
+    const { atlas, store } = setup();
+    store.add({ path: 'Assets/Umbra.png', name: 'Umbra', notePath: 'PJ/Umbra.md' });
+    atlas.set({ partyValues: { [JSON.stringify(['camp', 'a-umbra', 'hp'])]: { current: 9, max: 33 } } });
+    expect(store.get().portraits.find((p) => p.name === 'Umbra')).toMatchObject({ tokenId: null, hp: null, health: { current: 9, max: 33, temp: 0 } });
+  });
+
+  it('tells the health out of a fight for the panel, and only in one for the stage', () => {
+    const { atlas, byName } = setup();
+    expect(byName('Kaelen')).toMatchObject({ hp: null, health: { current: 50, max: 50 } });
+    atlas.set({ initiative: fight('t1') });
+    expect(byName('Kaelen')).toMatchObject({ hp: { current: 50 }, health: { current: 50 } });
+    atlas.set({ initiative: fight(null), objects: { tokens: { ...baseTokens, t1: { ...baseTokens.t1, resources: { hp: { current: 41, max: 50 } } } } } });
+    expect(byName('Kaelen')).toMatchObject({ hp: null, health: { current: 41, max: 50 } });
   });
 
   it('steps a valued condition with Atlas’s own action', () => {

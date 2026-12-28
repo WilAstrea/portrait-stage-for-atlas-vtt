@@ -64,7 +64,7 @@ describe('moving', () => {
 describe('reading stored stages', () => {
   it('drops broken entries and duplicate places', () => {
     const read = ops.readStage({ portraits: [{ id: 'a', path: 'a.png', slot: 1 }, { id: 'b', path: 'b.png', slot: 1 }, { id: 'c', slot: 2 }, null], visible: false });
-    expect(read).toEqual({ portraits: [{ id: 'a', path: 'a.png', name: 'a.png', slot: 1, flipped: false, scale: 100, spotlight: false, benched: false, offsetPct: 0, assetId: null, source: null, notePath: null, showHp: true, tokenId: null, hp: null, turn: false, conditions: [] }], visible: false, effects: { cinema: false, blur: false, rain: false, turnPortrait: true }, showcase: null });
+    expect(read).toEqual({ portraits: [{ id: 'a', path: 'a.png', name: 'a.png', slot: 1, flipped: false, scale: 100, spotlight: false, benched: false, offsetPct: 0, assetId: null, source: null, notePath: null, showHp: true, tokenId: null, hp: null, health: null, turn: false, conditions: [] }], visible: false, effects: { cinema: false, blur: false, rain: false, turnPortrait: true }, showcase: null });
     expect(ops.readStage('nope')).toBeNull();
   });
 });
@@ -170,7 +170,7 @@ describe('the fight', () => {
     const state = stageOf(2);
     const id = state.portraits[0]!.id;
     const poisoned = { id: 'poisoned', name: 'Poisoned', color: '#22aa22', icon: 'poison' as const, vfx: 'poison' as const };
-    const live = (): Map<string, LiveState> => new Map([[id, { tokenId: 't1', hp: { current: 30, max: 50, temp: 0 }, turn: true, conditions: [poisoned] }]]);
+    const live = (): Map<string, LiveState> => new Map([[id, { tokenId: 't1', hp: { current: 30, max: 50, temp: 0 }, health: { current: 30, max: 50, temp: 0 }, turn: true, conditions: [poisoned] }]]);
     const once = ops.setLive(state, live());
     expect(once.portraits[0]).toMatchObject({ tokenId: 't1', hp: { current: 30, max: 50, temp: 0 }, turn: true, conditions: [poisoned] });
     expect(ops.setLive(once, live())).toBe(once);
