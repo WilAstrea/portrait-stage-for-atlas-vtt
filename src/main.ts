@@ -3,16 +3,20 @@ import { AssetManagerEyes } from './atlas/AssetManagerEyes';
 import { AtlasToolbar } from './atlas/AtlasToolbar';
 import { AtlasAssetResolver } from './atlas/atlasAssets';
 import { AtlasMapLink } from './atlas/AtlasMapLink';
-import type { Combatant } from './atlas/atlasMap';
 import { ConditionCatalog } from './atlas/conditionCatalog';
+import { HealthBook } from './atlas/HealthBook';
 import { knowFileSizes, OriginalFinder } from './atlas/originals';
 import { PlayerWindowBridge } from './atlas/PlayerWindowBridge';
+import { Statblocks } from './atlas/Statblocks';
 import { t } from './i18n';
 import { imageUrl, isImageFile } from './images';
 import { registerCommands, type CommandHost } from './commands';
 import { readData, type PluginData, type SoundEvent } from './data';
+import { mapLinkOptions } from './mapLinkOptions';
+import { refreshPictures, upgradeCopies } from './notes/artUpkeep';
 import { CharacterLinks } from './notes/CharacterLinks';
 import { CharacterNotes } from './notes/characterNotes';
+import { StatblockLinks } from './notes/StatblockLinks';
 import { StageSettingTab, type SettingsHost } from './settings';
 import type { ConditionDefinition } from './stage/conditions';
 import { StageSounds } from './sounds';
@@ -20,9 +24,11 @@ import { readStage } from './stage/stageState';
 import { SceneActions } from './stage/sceneActions';
 import { SceneLibrary } from './stage/SceneLibrary';
 import { StageStore } from './stage/StageStore';
-import { SLOT_COUNT, type Portrait, type SavedScene, type StageLook } from './stage/types';
+import { MAX_PLACES, type Portrait, type SavedScene, type StageLook } from './stage/types';
+import type { FightHost } from './ui/combatSection';
 import { CoachTour } from './ui/CoachTour';
 import { TOUR_VERSION, tourSteps } from './ui/tourSteps';
+import { panelInSight } from './ui/panelInSight';
 import type { PanelHost } from './ui/StagePanel';
 import { STAGE_VIEW_TYPE, StageView } from './ui/StageView';
 import { forgetThumbnails } from './ui/thumbnails';
@@ -33,6 +39,7 @@ export default class PortraitStagePlugin extends Plugin implements SettingsHost,
   data!: PluginData;
   store!: StageStore;
   scenes!: SceneLibrary;
+  statblocks!: StatblockLinks;
   private bridge!: PlayerWindowBridge;
   private eyes!: AssetManagerEyes;
   private resolver!: AtlasAssetResolver;
@@ -42,6 +49,7 @@ export default class PortraitStagePlugin extends Plugin implements SettingsHost,
   private catalog!: ConditionCatalog;
   private characters!: CharacterLinks;
   private mapLink!: AtlasMapLink;
+  private health!: HealthBook;
   private sceneActions!: SceneActions;
   private readonly lookListeners = new Set<() => void>();
   private tour: CoachTour | null = null;
@@ -72,16 +80,20 @@ export default class PortraitStagePlugin extends Plugin implements SettingsHost,
     this.sounds = new StageSounds(this.app, this.store, () => this.data.sounds);
     this.register(() => this.sounds.destroy());
     this.catalog = new ConditionCatalog(this.app);
-    this.mapLink = new AtlasMapLink(this.app, this.store, this.catalog, {
-      turnSpotlight: () => this.data.initiativeLink,
-      bringsIn: () => this.data.turnBringsIn,
-      showcaseWho: () => this.data.look.showcaseWho,
-      protagonistTag: () => this.data.protagonistTag,
-      portraitOf: (token) => this.characters.tokenPortrait(token),
-      artOf: (token) => this.characters.artOf(token),
-      tokensOfNote: (path) => this.resolver.tokensOfNote(path),
-      showsPicture: (portraitPath, picture, name) => this.originals.pathFor({ path: picture, name }) === portraitPath,
-    });
+    this.health = new HealthBook(this.data.health, () => this.requestSave());
+    const statblocks = new Statblocks(this.app);
+    this.mapLink = new AtlasMapLink(this.app, this.store, this.catalog, this.health, mapLinkOptions({
+      data: this.data,
+      characters: this.characters,
+      notes,
+      resolver: this.resolver,
+      originals: this.originals,
+      statblocks,
+      panelOpen: () => panelInSight(this.app),
+      save: () => this.requestSave(),
+    }));
+    this.statblocks = new StatblockLinks(this.app, this.store, statblocks, this.mapLink);
+    this.register(statblocks.onRead(() => this.mapLink.refresh()));
     this.register(this.resolver.onRead(() => this.mapLink.refresh()));
     for (const part of [this.mapLink, this.bridge, this.eyes]) this.register(() => part.destroy());
     this.toolbar = new AtlasToolbar(this.app, this);
@@ -104,13 +116,15 @@ export default class PortraitStagePlugin extends Plugin implements SettingsHost,
           scenes: this.scenes,
           originals: this.originals,
           catalog: this.catalog,
+          statblocks,
+          noteMoved: (from, to) => this.health.rename(from, to),
           originalsChosen: () => this.data.originals,
           artMayChange: () => {
-            this.upgradeCopies();
+            upgradeCopies(this.store, this.scenes, this.characters);
             this.mapLink.refresh();
           },
         });
-        this.upgradeCopies();
+        upgradeCopies(this.store, this.scenes, this.characters);
         if (this.data.tutorialVersion !== TOUR_VERSION) this.showTutorial();
       },
     });
@@ -121,22 +135,6 @@ export default class PortraitStagePlugin extends Plugin implements SettingsHost,
   }
 
   /**
-   * Portraits and scenes still showing Atlas's 400 px copy of a token (shown before its original was
-   * found, or by an older version) take the original once one is known.
-   */
-  private upgradeCopies(): void {
-    for (const portrait of this.store.get().portraits) {
-      const note = this.characters.noteFor(portrait);
-      if (note) this.store.setNote(portrait.id, note);
-    }
-    for (const portrait of this.store.get().portraits) {
-      const path = this.characters.betterPicture(portrait);
-      if (path !== portrait.path) this.store.replaceImage(portrait.id, { path, name: portrait.name, source: portrait.source ?? portrait.path, notePath: portrait.notePath });
-    }
-    this.scenes.mapPaths((p) => this.characters.betterPicture(p));
-  }
-
-  /**
    * Forgets the originals found or chosen for Atlas tokens and the panel's small copies, and gives every
    * portrait on stage made from a token the picture its note or the vault offers now. Saved scenes keep theirs.
    */
@@ -144,10 +142,7 @@ export default class PortraitStagePlugin extends Plugin implements SettingsHost,
     this.data.originals = {};
     this.originals.invalidate();
     forgetThumbnails();
-    for (const portrait of this.store.get().portraits) {
-      const path = this.characters.freshPicture(portrait);
-      if (path !== portrait.path) this.store.replaceImage(portrait.id, { path, name: portrait.name, source: portrait.source, notePath: portrait.notePath });
-    }
+    refreshPictures(this.store, this.characters);
     this.requestSave();
     new Notice(t('notice.imagesForgotten'));
   }
@@ -156,12 +151,16 @@ export default class PortraitStagePlugin extends Plugin implements SettingsHost,
     this.sounds.play(event);
   }
 
-  combatants(): Combatant[] {
-    return this.mapLink.combatants();
+  get fight(): FightHost {
+    return this.mapLink;
   }
 
-  changeHp(tokenId: string, delta: number): boolean {
-    return this.mapLink.changeHp(tokenId, delta);
+  narrativeOn(): boolean {
+    return this.mapLink.narrativeOn();
+  }
+
+  setNarrative(on: boolean): void {
+    if (!this.mapLink.setNarrative(on)) new Notice(t('notice.noMap'));
   }
 
   onCombatChange(listener: () => void): () => void {
@@ -226,7 +225,7 @@ export default class PortraitStagePlugin extends Plugin implements SettingsHost,
     const file = this.app.vault.getAbstractFileByPath(path);
     if (!isImageFile(file)) return;
     const result = this.store.add({ path: file.path, name: file.basename });
-    if (result === 'full') new Notice(t('notice.full', { max: SLOT_COUNT }));
+    if (result === 'full') new Notice(t('notice.full', { max: MAX_PLACES }));
     if (slot === undefined || result === 'full') return;
     const portrait = this.store.get().portraits.find((p) => p.path === file.path);
     if (portrait) this.store.moveTo(portrait.id, slot);
@@ -260,8 +259,7 @@ export default class PortraitStagePlugin extends Plugin implements SettingsHost,
   showTutorial(): void {
     if (this.tour) return;
     const doc = this.app.workspace.containerEl.ownerDocument;
-    const panelOpen = (): boolean => Array.from(doc.querySelectorAll<HTMLElement>('.aps-panel')).some((el) => el.offsetParent !== null);
-    this.tour = new CoachTour(doc, tourSteps(() => this.openPanel(), panelOpen), t('tour.label'), () => {
+    this.tour = new CoachTour(doc, tourSteps(() => this.openPanel(), () => panelInSight(this.app)), t('tour.label'), () => {
       this.tour = null;
       if (this.data.tutorialVersion === TOUR_VERSION) return;
       this.data.tutorialVersion = TOUR_VERSION;
@@ -272,7 +270,7 @@ export default class PortraitStagePlugin extends Plugin implements SettingsHost,
 
   settingsChanged(): void {
     this.bridge.setLook({ ...this.data.look });
-    this.upgradeCopies();
+    upgradeCopies(this.store, this.scenes, this.characters);
     this.eyes.rescan();
     for (const listener of this.lookListeners) listener();
     this.requestSave();

@@ -1,4 +1,4 @@
-import { SLOT_COUNT, type Portrait, type StageLook } from './types';
+import { MIN_PLACES, type Portrait, type StageLook, type StageState } from './types';
 
 /** Where a portrait stands on the stage. */
 export interface Placement {
@@ -10,28 +10,44 @@ export interface Placement {
   readonly side: 'left' | 'right';
 }
 
-const SPOTLIGHT_Z = 20;
+const SPOTLIGHT_Z = 40;
+/** The two innermost places keep at least this between them, percent of the width. */
+const MIDDLE_GAP = 11;
+/** How much smaller everyone stands for each pair of places over the first six. */
+const CROWD_STEP = 0.07;
 
-function sidesCenter(slot: number, look: StageLook): number {
-  const half = SLOT_COUNT / 2;
-  return slot < half
-    ? look.edgePct + slot * look.spacingPct
-    : 100 - look.edgePct - (SLOT_COUNT - 1 - slot) * look.spacingPct;
+type Crowd = Pick<StageState, 'portraits' | 'places'>;
+
+/** The distance between neighbours: the look's, or less when that many would meet in the middle. */
+export function spacingOf({ portraits, places }: Crowd, look: StageLook): number {
+  if (look.layout === 'spread') return (100 - 2 * look.edgePct) / (portraits.length + 1);
+  const steps = places / 2 - 1;
+  return places <= MIN_PLACES ? look.spacingPct : Math.min(look.spacingPct, (50 - look.edgePct - MIDDLE_GAP / 2) / steps);
+}
+
+/** The height of a portrait at 100 %, percent of the stage's: the look's, less on a crowded stage. */
+export function heightOf({ places }: Crowd, look: StageLook): number {
+  return Math.round(look.heightPct * (1 - (CROWD_STEP * (places - MIN_PLACES)) / 2) * 10) / 10;
 }
 
 /** The place of every portrait, by id. */
-export function placePortraits(portraits: readonly Portrait[], look: StageLook): Map<string, Placement> {
+export function placePortraits(state: Crowd, look: StageLook): Map<string, Placement> {
+  const { portraits, places } = state;
+  const spacing = spacingOf(state, look);
   const placements = new Map<string, Placement>();
   const ordered = [...portraits].sort((a, b) => a.slot - b.slot);
-  const count = ordered.length;
   ordered.forEach((portrait, index) => {
+    const { slot } = portrait;
     const home =
-      look.layout === 'sides' ? sidesCenter(portrait.slot, look) : look.edgePct + ((100 - 2 * look.edgePct) * (index + 1)) / (count + 1);
-    const centerPct = home + portrait.offsetPct;
+      look.layout === 'spread'
+        ? look.edgePct + spacing * (index + 1)
+        : slot < places / 2
+          ? look.edgePct + slot * spacing
+          : 100 - look.edgePct - (places - 1 - slot) * spacing;
     // Place 1 stands in front of place 2, 2 in front of 3, and so on.
-    const z = SLOT_COUNT - portrait.slot;
+    const z = places - slot;
     placements.set(portrait.id, {
-      centerPct,
+      centerPct: home + portrait.offsetPct,
       z: portrait.spotlight && look.spotlightFront ? SPOTLIGHT_Z + z : z,
       side: home < 50 ? 'left' : 'right',
     });

@@ -18,7 +18,18 @@ export function nameWords(name: string): string[] {
 }
 
 /** "Kaelen Vey.PNG", "kaelen_vey" and "Káelen-Vey" name the same character. */
-export const nameKey = (name: string): string => nameWords(name).join('');
+export function nameKey(name: string): string {
+  let key = nameKeys.get(name);
+  if (key === undefined) {
+    if (nameKeys.size >= NAME_KEYS_MAX) nameKeys.clear();
+    nameKeys.set(name, (key = nameWords(name).join('')));
+  }
+  return key;
+}
+
+/** Keys already made: every token on the map is compared with every portrait each time the map changes. */
+const nameKeys = new Map<string, string>();
+const NAME_KEYS_MAX = 5000;
 
 const NO_MATCH = 9;
 /** Names shorter than this are found only at the start of another: "Ana" must not find "Mapa de Ana". */

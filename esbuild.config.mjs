@@ -12,6 +12,7 @@ const context = await esbuild.context({
   logLevel: 'info',
   sourcemap: watch ? 'inline' : false,
   treeShaking: true,
+  minify: !watch,
   outfile: 'main.js',
 });
 

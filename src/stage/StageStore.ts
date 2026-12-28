@@ -1,7 +1,8 @@
-import type { Pulse, StageEffects } from './effects';
+import type { EffectSwitch, Pulse } from './effects';
 import * as ops from './stageState';
 import type { AddResult, NewPortrait } from './stageState';
 import { EMPTY_STAGE, type ImagePrefs, type LayoutMode, type LiveState, type ScenePortrait, type Showcase, type StageState } from './types';
+import type { SceneWeather, StageWeather } from './weather';
 
 type Listener = (state: StageState) => void;
 
@@ -12,6 +13,7 @@ type Listener = (state: StageState) => void;
  */
 export class StageStore {
   private state: StageState;
+  private sceneWeather: SceneWeather | null = null;
   private readonly prefs: Map<string, ImagePrefs>;
   private readonly listeners = new Set<Listener>();
   private readonly pulseListeners = new Set<(pulse: Pulse) => void>();
@@ -56,14 +58,19 @@ export class StageStore {
     this.set(ops.setNote(this.state, id, notePath));
   }
 
+  /** Links a portrait to its statblock (null takes it off). */
+  setStatblock(id: string, statblockPath: string | null): void {
+    this.set(ops.setStatblock(this.state, id, statblockPath));
+  }
+
   /** The turn portrait of the running fight, or none. */
   setShowcase(showcase: Showcase | null): void {
-    this.set(ops.setShowcase(this.state, showcase));
+    this.set(ops.setShowcase(this.state, showcase), false);
   }
 
   /** What the map tells now (health, the turn), by portrait id. */
   setLive(live: ReadonlyMap<string, LiveState>): void {
-    this.set(ops.setLive(this.state, live));
+    this.set(ops.setLive(this.state, live), false);
   }
 
   /** The turn of the fight passed to these portraits: they take the spotlight. */
@@ -71,12 +78,32 @@ export class StageStore {
     this.set(ops.turnSpotlight(this.state, ids));
   }
 
+  /** Gives the portrait itself a condition at `level`, or takes it off with null. */
+  setOwnCondition(id: string, conditionId: string, level: number | null): void {
+    this.set(ops.setOwnCondition(this.state, id, conditionId, level));
+  }
+
   setShowHp(id: string, showHp: boolean): void {
     this.set(ops.setShowHp(this.state, id, showHp));
   }
 
-  setEffect(effect: keyof StageEffects, on: boolean): void {
+  setEffect(effect: EffectSwitch, on: boolean): void {
     this.set(ops.setEffect(this.state, effect, on));
+  }
+
+  setWeather(weather: StageWeather): void {
+    this.set(ops.setWeather(this.state, weather));
+  }
+
+  /** The weather of the scene players are shown, or none. Kept apart from the stage: the map's, not the GM's. */
+  setSceneWeather(weather: SceneWeather | null): void {
+    if (JSON.stringify(weather) === JSON.stringify(this.sceneWeather)) return;
+    this.sceneWeather = weather;
+    for (const listener of this.listeners) listener(this.state);
+  }
+
+  getSceneWeather(): SceneWeather | null {
+    return this.sceneWeather;
   }
 
   isShown(path: string): boolean {
@@ -100,8 +127,8 @@ export class StageStore {
   }
 
   /**
-   * Brings a group on stage (the protagonists): who is missing enters on the left, who is out of the
-   * scene steps back in. Says how many did not fit.
+   * Brings a group on stage (the protagonists, a fight): who is missing enters on its side, the left unless
+   * it says otherwise; who is out of the scene steps back in. Says how many did not fit.
    */
   bringIn(images: readonly NewPortrait[]): { added: number; left: number } {
     let state = this.state;
@@ -113,18 +140,23 @@ export class StageStore {
         if (shown.benched) state = ops.toggleBench(state, shown.id);
         continue;
       }
-      const next = ops.addPortrait(state, { ...image, leftFirst: true }, this.prefs.get(image.path), this.layout(), () => crypto.randomUUID());
+      const next = ops.addPortrait(state, { ...image, side: image.side ?? 'left' }, this.prefs.get(image.path), this.layout(), () => crypto.randomUUID());
       if (next.result === 'added') added++;
       else if (next.result === 'full') left++;
       state = next.state;
     }
-    this.set({ ...state, visible: true });
+    if (images.length > 0) this.set({ ...state, visible: true });
     return { added, left };
   }
 
   /** Out of the scene (grey and lower), or back in. */
-  bench(id: string): void {
+  toggleBench(id: string): void {
     this.set(ops.toggleBench(this.state, id));
+  }
+
+  /** These portraits out of the scene, or back in. */
+  bench(ids: readonly string[], benched: boolean): void {
+    this.set(ops.setBenched(this.state, ids, benched));
   }
 
   benchAll(benched: boolean): void {
@@ -136,8 +168,8 @@ export class StageStore {
     return ops.sceneOf(this.state);
   }
 
-  applyScene(scene: readonly ScenePortrait[]): void {
-    this.set(ops.applyScene(this.state, scene, () => crypto.randomUUID()));
+  applyScene(scene: readonly ScenePortrait[], places?: number): void {
+    this.set(ops.applyScene(this.state, scene, () => crypto.randomUUID(), places));
   }
 
   remove(id: string): void {
@@ -162,9 +194,23 @@ export class StageStore {
     this.remember(id);
   }
 
-  /** Moves a portrait by hand from its place, percent of the width; 0 puts it back. */
-  setOffset(id: string, offset: number): void {
-    this.set(ops.setOffset(this.state, id, offset));
+  /** Moves a portrait by hand from its place, percent of the width and height; 0 and 0 put it back. */
+  setOffset(id: string, offset: number, raise?: number): void {
+    this.set(ops.setOffset(this.state, id, offset, raise));
+  }
+
+  setLit(id: string, lit: boolean): void {
+    this.set(ops.setLit(this.state, id, lit));
+  }
+
+  /** Two more places. */
+  grow(): void {
+    this.set(ops.grow(this.state, this.layout()));
+  }
+
+  /** Two places fewer, while everyone fits. */
+  shrink(): void {
+    this.set(ops.shrink(this.state));
   }
 
   shift(id: string, direction: -1 | 1): void {
@@ -206,10 +252,11 @@ export class StageStore {
     this.persist();
   }
 
-  private set(next: StageState): void {
+  /** `saved` is false for what the map alone tells: it is never written, and a fight would write all the time. */
+  private set(next: StageState, saved = true): void {
     if (next === this.state) return;
     this.state = next;
-    this.persist();
+    if (saved) this.persist();
     for (const listener of this.listeners) listener(next);
   }
 }

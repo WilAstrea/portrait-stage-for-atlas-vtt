@@ -13,7 +13,7 @@ export interface SettingsHost extends Plugin {
   playSound(event: SoundEvent): void;
 }
 
-type DataKey = 'findOriginals' | 'protagonistTag' | 'eyeButton' | 'portraitField' | 'initiativeLink' | 'turnBringsIn';
+type DataKey = 'findOriginals' | 'protagonistTag' | 'eyeButton' | 'portraitField' | 'initiativeLink' | 'fightArranges';
 /** Control keys: `look.<field>` for the stage's look, `data.<field>` for the rest, `volume` for the sounds' volume. */
 type ControlKey = `look.${keyof StageLook}` | `data.${DataKey}` | 'volume';
 
@@ -95,7 +95,7 @@ export class StageSettingTab extends PluginSettingTab {
   private fightItems(): SettingDefinition<ControlKey>[] {
     return [
       this.toggle('data.initiativeLink', 'settings.initiative'),
-      this.toggle('data.turnBringsIn', 'settings.turnBringsIn'),
+      this.toggle('data.fightArranges', 'settings.fightArranges'),
       this.choice('look.hpMode', 'settings.hpMode', { turn: 'settings.hpMode.turn', always: 'settings.hpMode.always', never: 'settings.hpMode.never' }),
       this.choice('look.showcaseSide', 'settings.showcaseSide', { left: 'settings.side.left', right: 'settings.side.right' }),
       this.slider('look.showcaseHeightPct', 'settings.showcaseHeight', 40, 100, 5),

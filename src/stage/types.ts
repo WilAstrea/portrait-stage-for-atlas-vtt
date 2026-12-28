@@ -1,8 +1,9 @@
 import type { LiveCondition } from './conditions';
 import { NO_EFFECTS, type StageEffects } from './effects';
 
-/** How many portraits the stage holds at once. */
-export const SLOT_COUNT = 6;
+/** How many places the stage starts with, and how many it may grow to: always even, as many on each side. */
+export const MIN_PLACES = 6;
+export const MAX_PLACES = 12;
 
 /** A portrait standing on the stage. */
 export interface Portrait {
@@ -11,7 +12,7 @@ export interface Portrait {
   /** Vault path of the image. */
   readonly path: string;
   readonly name: string;
-  /** Position from left (0) to right (SLOT_COUNT - 1). */
+  /** Position from left (0) to right (the stage's places less one). */
   readonly slot: number;
   readonly flipped: boolean;
   /** Size relative to the stage's portrait height, in percent (100 = the configured height). */
@@ -21,13 +22,21 @@ export interface Portrait {
   readonly benched: boolean;
   /** Moved by hand from its place, percent of the stage's width (negative: to the left). */
   readonly offsetPct: number;
+  /** Raised (positive) or sunk by hand, percent of the stage's height. */
+  readonly raisePct: number;
+  /** Whether the map's light falls on it, while the stage follows that light. */
+  readonly lit: boolean;
   /** The Atlas token it came from (its library id and Atlas's copy of its picture), to find it on the map. */
   readonly assetId: string | null;
   readonly source: string | null;
   /** The character's note: the hub that ties portrait, token, statblock and turn together. */
   readonly notePath: string | null;
+  /** The statblock the GM linked to it: its health and initiative, with or without a token on the map. */
+  readonly statblockPath: string | null;
   /** Whether its health bar may show while its token is in a fight. */
   readonly showHp: boolean;
+  /** Conditions given to the portrait itself while it had no token on the map: their level by id (1 for one without levels). */
+  readonly ownConditions: Readonly<Record<string, number>>;
   /** Its token on the map players are shown, found anew whenever the map changes; never saved. */
   readonly tokenId: string | null;
   /** Its health while a fight runs on that map: what the stage's bar shows; never saved. */
@@ -36,8 +45,10 @@ export interface Portrait {
   readonly health: Vitals | null;
   /** Its token holds the turn of the fight now; never saved. */
   readonly turn: boolean;
-  /** Its token's conditions now; never saved. */
+  /** The conditions it shows now, its token's and its own; never saved. */
   readonly conditions: readonly LiveCondition[];
+  /** The colour of the light where it stands on the map (`#rrggbb`), null in a scene without dynamic lighting; never saved. */
+  readonly light: string | null;
 }
 
 /** A token's health as the stage shows it: what is left of it (for health that fills with damage, the marks not taken). */
@@ -55,12 +66,14 @@ export interface LiveState {
   readonly health: Vitals | null;
   readonly turn: boolean;
   readonly conditions: readonly LiveCondition[];
+  readonly light: string | null;
 }
 
-export const NO_LIVE: LiveState = { tokenId: null, hp: null, health: null, turn: false, conditions: [] };
+export const NO_LIVE: LiveState = { tokenId: null, hp: null, health: null, turn: false, conditions: [], light: null };
 
 /** Whoever holds the turn of a fight, as the turn portrait shows them: their art, health and conditions. */
 export interface ShowcaseFigure {
+  /** Its token's id; for one with no token on the map, its portrait's, else the combatant's own. */
   readonly tokenId: string;
   readonly path: string;
   readonly name: string;
@@ -68,6 +81,7 @@ export interface ShowcaseFigure {
   readonly hp: Vitals | null;
   readonly showHp: boolean;
   readonly conditions: readonly LiveCondition[];
+  readonly light: string | null;
 }
 
 /** The turn portrait of a running fight; `key` tells one turn from the next. Never saved. */
@@ -79,6 +93,8 @@ export interface Showcase {
 /** What players see: the portraits and whether the stage is shown at all. */
 export interface StageState {
   readonly portraits: readonly Portrait[];
+  /** How many places it has now (`MIN_PLACES` to `MAX_PLACES`). */
+  readonly places: number;
   /** False hides the portraits without forgetting who is on stage; the effects stay. */
   readonly visible: boolean;
   readonly effects: StageEffects;
@@ -96,7 +112,7 @@ export type LayoutMode = 'sides' | 'spread';
 export type EntranceStyle = 'slide' | 'fade' | 'rise';
 
 export interface StageLook {
-  /** `sides`: three places on each side with a gap in the middle (visual novel). `spread`: who is on stage, evenly across it. */
+  /** `sides`: half the places on each side with a gap in the middle (visual novel). `spread`: who is on stage, evenly across it. */
   layout: LayoutMode;
   /** Portrait height as a percentage of the player window's height. */
   heightPct: number;
@@ -145,20 +161,22 @@ export const DEFAULT_LOOK: StageLook = {
   vignettePct: 40,
   blurPx: 6,
   spotlightCinema: true,
-  hpMode: 'turn',
+  hpMode: 'always',
   showcaseSide: 'left',
   showcaseHeightPct: 100,
   showcaseWho: 'all',
 };
 
 /** A portrait as a saved scene keeps it: everything but the id of its showing and what the map tells now. */
-export type ScenePortrait = Omit<Portrait, 'id' | 'tokenId' | 'hp' | 'health' | 'turn' | 'conditions'>;
+export type ScenePortrait = Omit<Portrait, 'id' | 'tokenId' | 'hp' | 'health' | 'turn' | 'conditions' | 'light' | 'ownConditions'>;
 
 /** A stage arrangement saved to come back to: who stands where, and how. */
 export interface SavedScene {
   readonly id: string;
   readonly name: string;
   readonly portraits: readonly ScenePortrait[];
+  /** The places its stage had; unset, the fewest. */
+  readonly places?: number;
 }
 
-export const EMPTY_STAGE: StageState = { portraits: [], visible: true, effects: NO_EFFECTS, showcase: null };
+export const EMPTY_STAGE: StageState = { portraits: [], places: MIN_PLACES, visible: true, effects: NO_EFFECTS, showcase: null };

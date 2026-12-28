@@ -23,19 +23,19 @@ export class SceneLibrary {
   }
 
   /** Saves `portraits` as `name`; a scene of the same name is replaced. Says whether it replaced one. */
-  save(name: string, portraits: readonly ScenePortrait[]): 'created' | 'replaced' {
+  save(name: string, portraits: readonly ScenePortrait[], places?: number): 'created' | 'replaced' {
     const trimmed = name.trim();
     const existing = this.scenes.find((scene) => scene.name.toLowerCase() === trimmed.toLowerCase());
     if (existing) {
-      this.change(this.scenes.map((scene) => (scene.id === existing.id ? { ...scene, name: trimmed, portraits: [...portraits] } : scene)));
+      this.change(this.scenes.map((scene) => (scene.id === existing.id ? { ...scene, name: trimmed, portraits: [...portraits], places } : scene)));
       return 'replaced';
     }
-    this.change([...this.scenes, { id: crypto.randomUUID(), name: trimmed, portraits: [...portraits] }]);
+    this.change([...this.scenes, { id: crypto.randomUUID(), name: trimmed, portraits: [...portraits], places }]);
     return 'created';
   }
 
-  update(id: string, portraits: readonly ScenePortrait[]): void {
-    this.change(this.scenes.map((scene) => (scene.id === id ? { ...scene, portraits: [...portraits] } : scene)));
+  update(id: string, portraits: readonly ScenePortrait[], places?: number): void {
+    this.change(this.scenes.map((scene) => (scene.id === id ? { ...scene, portraits: [...portraits], places } : scene)));
   }
 
   rename(id: string, name: string): void {
@@ -50,10 +50,11 @@ export class SceneLibrary {
 
   /** An image was renamed or moved: the scenes that show it follow. */
   renamePath(oldPath: string, newPath: string): void {
-    // A picture or a character's note was renamed: the scenes follow either.
-    if (!this.scenes.some((scene) => scene.portraits.some((p) => p.path === oldPath || p.notePath === oldPath))) return;
+    // A picture, a character's note or a statblock was renamed: the scenes follow each.
+    if (!this.scenes.some((scene) => scene.portraits.some((p) => p.path === oldPath || p.notePath === oldPath || p.statblockPath === oldPath))) return;
+    const moved = (path: string | null): string | null => (path === oldPath ? newPath : path);
     const renamed = (p: SavedScene['portraits'][number]): SavedScene['portraits'][number] =>
-      p.path === oldPath ? { ...p, path: newPath } : p.notePath === oldPath ? { ...p, notePath: newPath } : p;
+      ({ ...p, path: p.path === oldPath ? newPath : p.path, notePath: moved(p.notePath), statblockPath: moved(p.statblockPath) });
     this.change(this.scenes.map((scene) => ({ ...scene, portraits: scene.portraits.map(renamed) })));
   }
 

@@ -1,6 +1,8 @@
 import { getLanguage } from 'obsidian';
+import { readHealth } from './atlas/HealthBook';
+import { readFightMode, type FightMode } from './atlas/NarrativeFight';
 import { readScenes } from './stage/stageState';
-import { DEFAULT_LOOK, type ImagePrefs, type SavedScene, type StageLook, type StageState } from './stage/types';
+import { DEFAULT_LOOK, type ImagePrefs, type SavedScene, type StageLook, type StageState, type Vitals } from './stage/types';
 
 export interface PluginData {
   look: StageLook;
@@ -20,8 +22,12 @@ export interface PluginData {
   sounds: SoundSettings;
   /** The turn of Atlas's fight moves the spotlight. */
   initiativeLink: boolean;
-  /** A turn holder not on stage is brought in. */
-  turnBringsIn: boolean;
+  /** A fight told on the stage arranges it: who fights enters, who does not steps out of the scene. */
+  fightArranges: boolean;
+  /** The fight told on the stage now, null for none. */
+  fightMode: FightMode | null;
+  /** The health of characters Atlas keeps none for, by note or name. */
+  health: Record<string, Vitals>;
   /** The frontmatter field of a character's note that names its portrait art. */
   portraitField: string;
 }
@@ -63,6 +69,8 @@ export function readData(raw: unknown): PluginData {
   if (typeof look.spotlightFront === 'boolean') merged.spotlightFront = look.spotlightFront;
   if (typeof look.spotlightCinema === 'boolean') merged.spotlightCinema = look.spotlightCinema;
   if (look.hpMode === 'turn' || look.hpMode === 'always' || look.hpMode === 'never') merged.hpMode = look.hpMode;
+  // Before 1.0 the bar showed on the turn alone unless chosen otherwise; now a fight on the stage shows everyone's.
+  if (data.fightArranges === undefined && look.hpMode === 'turn') merged.hpMode = 'always';
   if (look.showcaseSide === 'left' || look.showcaseSide === 'right') merged.showcaseSide = look.showcaseSide;
   if (isNumber(look.showcaseHeightPct)) merged.showcaseHeightPct = Math.min(100, Math.max(40, look.showcaseHeightPct));
   if (look.showcaseWho === 'all' || look.showcaseWho === 'players') merged.showcaseWho = look.showcaseWho;
@@ -87,7 +95,9 @@ export function readData(raw: unknown): PluginData {
     originals: readStringMap(data.originals),
     sounds: readSounds(data.sounds),
     initiativeLink: data.initiativeLink !== false,
-    turnBringsIn: data.turnBringsIn === true,
+    fightArranges: data.fightArranges !== false,
+    fightMode: readFightMode(data.fightMode),
+    health: readHealth(data.health),
     portraitField: typeof data.portraitField === 'string' && data.portraitField.trim() !== '' ? data.portraitField.trim() : DEFAULT_PORTRAIT_FIELD,
   };
 }

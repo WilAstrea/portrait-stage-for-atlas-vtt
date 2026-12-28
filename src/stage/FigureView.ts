@@ -1,40 +1,15 @@
 import { CONDITION_ICON_PATHS, CONDITION_ICON_VIEW_BOX } from './conditionIcons';
-import { dominant, VFX_KINDS, type LiveCondition, type VfxKind } from './conditions';
+import { ConditionFx } from './conditionFx';
+import { byWeight, postureOf, VFX_KINDS, type LiveCondition } from './conditions';
 import type { Vitals } from './types';
 
 /** Turns a vault path into a URL the player window can load. */
 export type ResolveUrl = (path: string) => string | null;
 
-interface ParticleLook {
-  readonly glyph: string;
-  readonly color: string;
-  readonly mode: 'rise' | 'fall' | 'orbit' | 'twinkle';
-  readonly count: number;
-  /** Seconds one particle lives. */
-  readonly life: number;
-}
-
-/** The particles some conditions add: hearts for a charm, bubbles for poison, stars around a stunned head… */
-const PARTICLES: Partial<Record<VfxKind, ParticleLook>> = {
-  charm: { glyph: '♥', color: '#ff6fae', mode: 'rise', count: 6, life: 3.2 },
-  poison: { glyph: '●', color: 'rgba(130, 230, 90, .85)', mode: 'rise', count: 9, life: 2.6 },
-  sleep: { glyph: 'z', color: '#d6e6ff', mode: 'rise', count: 4, life: 3.6 },
-  frozen: { glyph: '❄', color: '#c7ecff', mode: 'twinkle', count: 7, life: 2.4 },
-  stun: { glyph: '✦', color: '#ffe066', mode: 'orbit', count: 3, life: 2.2 },
-  confused: { glyph: '?', color: '#ffe8a3', mode: 'orbit', count: 2, life: 3 },
-  burn: { glyph: '•', color: '#ffa040', mode: 'rise', count: 10, life: 1.8 },
-  bleed: { glyph: '•', color: '#d0101e', mode: 'fall', count: 6, life: 2 },
-  arcane: { glyph: '✧', color: '#cfa8ff', mode: 'rise', count: 7, life: 3 },
-  fear: { glyph: '!', color: '#d8c4ff', mode: 'twinkle', count: 2, life: 1.6 },
-};
 /** An original that has not loaded by then enters as its small copy. */
 const PREVIEW_AFTER_MS = 180;
 
 const wait = (ms: number): Promise<void> => new Promise((resolve) => window.setTimeout(resolve, ms));
-
-/** A figure shows the particles of at most this many of its conditions. */
-const MAX_PARTICLE_KINDS = 2;
-const HEAL_SPARKS = 8;
 
 /** A hue Atlas's own badges darken their glyph on (`isLightBadgeColor` in Atlas). */
 function isLight(hex: string): boolean {
@@ -48,12 +23,6 @@ function glowOf(hex: string): string {
   return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, .65)`;
 }
 
-/** Same particles for the same seed: a redraw does not reshuffle them. */
-function seeded(i: number, salt: number): number {
-  const x = Math.sin(i * 12.9898 + salt * 78.233) * 43758.5453;
-  return x - Math.floor(x);
-}
-
 /**
  * One figure on stage (a portrait, or the turn portrait): its picture, which keeps its proportions and
  * fades to another, and what the map tells of it: condition badges and effects, its health under it, the
@@ -65,7 +34,10 @@ export class FigureView {
   private readonly motion: HTMLDivElement;
   private readonly figure: HTMLDivElement;
   private readonly hit: HTMLDivElement;
-  private readonly particles: HTMLDivElement;
+  private readonly lamp: HTMLDivElement;
+  private readonly fx: ConditionFx;
+  /** What falls over it, drawn here by the stage's weather; null while none does. */
+  private weather: HTMLCanvasElement | null = null;
   private readonly badges: HTMLDivElement;
   private readonly hpFill: HTMLDivElement;
   private readonly hpText: HTMLDivElement;
@@ -89,12 +61,14 @@ export class FigureView {
     this.root = parent.createDiv({ cls: `${className} aps-pending` });
     this.light = this.root.createDiv({ cls: 'aps-light' });
     this.motion = this.light.createDiv({ cls: 'aps-motion' });
+    const back = this.motion.createDiv({ cls: 'aps-fx' });
     this.figure = this.motion.createDiv({ cls: 'aps-figure' });
     this.path = path;
     this.image = this.makeImage(path);
-    // Beside the picture, not in it: the flash keeps its red or green whatever tint a condition gives the picture.
-    this.hit = this.motion.createDiv({ cls: 'aps-hit' });
-    this.particles = this.motion.createDiv({ cls: 'aps-particles' });
+    // Beside the picture, not in it: what lies over the silhouette keeps its colour whatever tint a condition gives the picture.
+    this.lamp = this.motion.createDiv({ cls: 'aps-over aps-lamp' });
+    this.fx = new ConditionFx(back, this.motion.createDiv({ cls: 'aps-fx' }));
+    this.hit = this.motion.createDiv({ cls: 'aps-over aps-hit' });
     this.badges = this.root.createDiv({ cls: 'aps-badges' });
     const hp = this.root.createDiv({ cls: 'aps-hp' });
     this.hpFill = hp.createDiv({ cls: 'aps-hp-fill' });
@@ -138,8 +112,39 @@ export class FigureView {
   }
 
   setFlipped(flipped: boolean): void {
-    this.figure.classList.toggle('is-flipped', flipped);
-    this.hit.classList.toggle('is-flipped', flipped);
+    this.motion.classList.toggle('is-flipped', flipped);
+  }
+
+  /** The colour of the light it stands in, null to show it as it is. */
+  setLight(color: string | null): void {
+    this.lamp.classList.toggle('is-lit', color !== null);
+    if (color) this.lamp.style.backgroundColor = color;
+  }
+
+  /**
+   * The canvas the weather over it is drawn on, made while there is any. Under the blows and the conditions,
+   * within its silhouette.
+   */
+  weatherCanvas(on: boolean): HTMLCanvasElement | null {
+    if (on && !this.weather) {
+      this.weather = this.motion.createEl('canvas', { cls: 'aps-over aps-weather-over' });
+      this.lamp.before(this.weather);
+    } else if (!on && this.weather) {
+      this.weather.remove();
+      this.weather = null;
+    }
+    return this.weather;
+  }
+
+  /** Where it stands on the stage, in pixels. */
+  box(): { left: number; top: number; width: number; height: number } {
+    const { offsetLeft, offsetTop, offsetWidth: width, offsetHeight: height } = this.root;
+    // A portrait is placed by its middle.
+    return { left: this.root.classList.contains('aps-portrait') ? offsetLeft - width / 2 : offsetLeft, top: offsetTop, width, height };
+  }
+
+  get flipped(): boolean {
+    return this.motion.classList.contains('is-flipped');
   }
 
   /** Another picture of the same figure (an expression): the new one fades in over the old. */
@@ -174,23 +179,23 @@ export class FigureView {
     fade.oncancel = clear;
   }
 
-
   /** Atlas's badges over the figure, and the effect of its conditions on it. */
   setConditions(conditions: readonly LiveCondition[]): void {
     const key = conditions.map((c) => `${c.id}:${c.value ?? ''}:${c.color}:${c.icon ?? ''}`).join('|');
     if (key === this.conditionsKey) return;
     this.conditionsKey = key;
-    const first = dominant(conditions);
+    const weighed = byWeight(conditions);
+    const first = weighed[0];
     for (const kind of VFX_KINDS) this.root.classList.toggle(`vfx-${kind}`, first?.vfx === kind);
+    const posture = postureOf(conditions);
+    this.root.classList.toggle('is-fallen', posture === 'fallen');
+    this.root.classList.toggle('is-slumped', posture === 'slumped');
     if (first) this.root.style.setProperty('--aps-cond-glow', glowOf(first.color));
+    // How far a condition with levels has gone (exhaustion): the styles bend the figure by it.
+    this.root.style.setProperty('--aps-level', String(Math.min(6, Math.max(1, ...conditions.map((c) => c.value ?? 1)))));
     this.badges.empty();
     for (const condition of conditions) this.badge(condition);
-    const kinds = [...new Set(conditions.map((c) => c.vfx))].filter((k) => PARTICLES[k]).slice(0, MAX_PARTICLE_KINDS);
-    this.particles.empty();
-    kinds.forEach((kind, salt) => {
-      const look = PARTICLES[kind] as ParticleLook;
-      for (let i = 0; i < look.count; i++) this.particle(this.particles, look, i, salt);
-    });
+    this.fx.show(weighed);
   }
 
   /** The health bar under the figure, while `visible`. */
@@ -215,31 +220,9 @@ export class FigureView {
       const jolt = [0, -2.4, 2, -1.4, 0.8, 0].map((x) => ({ transform: `translateX(${x}%)` }));
       this.light.animate(jolt, { duration: 420, easing: 'ease-out', composite: 'add' });
     }
-    if (!damage) this.sparks();
+    if (!damage) this.fx.heal();
     const number = this.root.createDiv({ cls: `aps-float ${damage ? 'is-damage' : 'is-heal'}`, text: damage ? `${amount}` : `+${amount}` });
     number.addEventListener('animationend', () => number.remove(), { once: true });
-  }
-
-  private sparks(): void {
-    const look: ParticleLook = { glyph: '✦', color: '#7dffa8', mode: 'rise', count: HEAL_SPARKS, life: 1.4 };
-    for (let i = 0; i < HEAL_SPARKS; i++) {
-      const spark = this.particle(this.motion, look, i, 9);
-      spark.classList.add('is-once');
-      spark.addEventListener('animationend', () => spark.remove(), { once: true });
-    }
-  }
-
-  private particle(parent: HTMLElement, look: ParticleLook, i: number, salt: number): HTMLElement {
-    const el = parent.createSpan({ cls: `aps-particle is-${look.mode}`, text: look.glyph });
-    const s = el.style;
-    s.setProperty('--aps-particle-color', look.color);
-    s.setProperty('--aps-life', `${look.life}s`);
-    s.setProperty('--aps-delay', `${((look.life * i) / look.count).toFixed(2)}s`);
-    s.setProperty('--aps-x', `${(20 + seeded(i, salt) * 60).toFixed(1)}%`);
-    s.setProperty('--aps-y', `${(look.mode === 'fall' ? 30 + seeded(i, salt + 3) * 40 : 30 + seeded(i, salt + 5) * 45).toFixed(1)}%`);
-    s.setProperty('--aps-drift', `${((seeded(i, salt + 7) - 0.5) * 6).toFixed(1)}cqh`);
-    s.setProperty('--aps-size', `${(1.8 + seeded(i, salt + 11) * 1.6).toFixed(2)}cqh`);
-    return el;
   }
 
   private badge(condition: LiveCondition): void {
@@ -267,9 +250,9 @@ export class FigureView {
     if (image.naturalWidth > 0 && image.naturalHeight > 0) this.root.style.setProperty('--aps-ratio', String(image.naturalWidth / image.naturalHeight));
   }
 
-  /** The blow's flash takes the picture's silhouette. */
+  /** What lies over the picture, and behind it, takes its silhouette. */
   private setMask(path: string): void {
     const url = this.resolveUrl(path);
-    if (url) this.hit.style.setProperty('--aps-mask', `url("${url.replace(/"/g, '%22')}")`);
+    if (url) this.motion.style.setProperty('--aps-mask', `url("${url.replace(/"/g, '%22')}")`);
   }
 }

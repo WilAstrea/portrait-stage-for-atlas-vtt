@@ -35,7 +35,7 @@ export class PlayerWindowBridge {
   constructor(private readonly app: App, private readonly store: StageStore, look: StageLook, private readonly resolveUrl: ResolveUrl) {
     this.look = look;
     this.unsubscribe = store.subscribe((state) => {
-      for (const w of this.watched.values()) w.renderer?.render(state);
+      for (const w of this.watched.values()) w.renderer?.render(state, store.getSceneWeather());
     });
     this.unsubscribePulse = store.onPulse((pulse) => {
       for (const w of this.watched.values()) w.renderer?.pulse(pulse);
@@ -134,7 +134,7 @@ export class PlayerWindowBridge {
     watched.renderer = null;
     if (overlays) {
       watched.renderer = new StageRenderer(overlays, this.look, this.resolveUrl);
-      watched.renderer.render(this.store.get());
+      watched.renderer.render(this.store.get(), this.store.getSceneWeather());
     }
     if (hadRenderer !== (watched.renderer !== null)) this.notify();
   }

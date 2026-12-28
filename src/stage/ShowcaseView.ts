@@ -34,7 +34,11 @@ export class ShowcaseView {
     return this.figures.get(tokenId);
   }
 
-  render(showcase: Showcase | null, look: StageLook): void {
+  all(): Iterable<FigureView> {
+    return this.figures.values();
+  }
+
+  render(showcase: Showcase | null, look: StageLook, light: boolean): void {
     const side = look.showcaseSide;
     this.layer.style.setProperty('--aps-showcase-height', String(look.showcaseHeightPct / 100));
     this.shade.style.setProperty('--aps-showcase-away', side === 'left' ? 'right' : 'left');
@@ -58,6 +62,7 @@ export class ShowcaseView {
       figure.root.style.left = side === 'left' ? `${EDGE + index * SHARED_STEP}%` : '';
       figure.root.style.right = side === 'right' ? `${EDGE + index * SHARED_STEP}%` : '';
       figure.root.style.zIndex = String(10 - index);
+      figure.setLight(light ? data.light : null);
       figure.setConditions(data.conditions);
       figure.setHealth(data.hp, data.showHp && look.hpMode !== 'never');
     });
