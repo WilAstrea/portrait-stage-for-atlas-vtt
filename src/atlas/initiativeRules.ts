@@ -53,7 +53,7 @@ export function readParty(value: unknown): readonly PartyMember[] {
 const plainKey = (key: string): string => key.toLowerCase().replace(/[\s_-]/g, '');
 
 /** The value at a dotted path (`stats.1`), its keys in any spelling. */
-function valueAt(fields: unknown, path: string): unknown {
+export function valueAt(fields: unknown, path: string): unknown {
   return path.split('.').reduce<unknown>((value, part) => {
     if (typeof value !== 'object' || value === null) return undefined;
     if (Array.isArray(value)) return value[Number(part)] as unknown;

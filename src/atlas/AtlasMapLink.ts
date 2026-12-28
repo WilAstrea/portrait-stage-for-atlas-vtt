@@ -1,27 +1,23 @@
-import type { App, WorkspaceLeaf } from 'obsidian';
+import type { App } from 'obsidian';
 import { shownConditions } from '../stage/conditions';
 import type { StageStore } from '../stage/StageStore';
 import type { LiveState, Portrait, Vitals } from '../stage/types';
 import { readSceneWeather } from '../stage/weather';
 import { partsOf, turnKey, vitalsOf, type AtlasMapState, type AtlasMapStore, type AtlasToken, type Combatant } from './atlasMap';
 import { sameTag } from './atlasAssets';
-import { ATLAS_VIEW_TYPE } from './atlasView';
 import type { ConditionCatalog } from './conditionCatalog';
-import { asToken, PortraitMatcher, type Fighter } from './fighters';
+import { asToken, PortraitMatcher, tieKey, type Fighter } from './fighters';
 import { partyVitals } from './health';
 import type { HealthBook } from './HealthBook';
 import { HitWatcher } from './HitWatcher';
 import { InitiativeDesk } from './InitiativeDesk';
 import { lightAt } from './mapLight';
 import { NarrativeFight } from './NarrativeFight';
-import { writeCondition, writeConditionValue, writeHp, writePartyHp } from './tokenWrites';
 import type { MapLinkOptions } from './mapLinkTypes';
+import { onSceneShown, shownMapStore } from './shownMap';
+import { startingHealth, startingResources } from './statblockHealth';
+import { writeCondition, writeConditionValue, writeHp, writePartyHp, writeStatblock } from './tokenWrites';
 import { turnPortrait } from './turnPortrait';
-
-/** What Atlas's plugin tells other plugins: the scene players are shown. */
-interface AtlasPlugin {
-  readonly presentedScene?: { get(): { filePath: string } | null; onChange(listener: () => void): () => void };
-}
 
 /**
  * Ties the stage to the map players are shown, read live from the map view's own store (Atlas has no API for
@@ -58,7 +54,7 @@ export class AtlasMapLink {
   ) {
     this.hits = new HitWatcher(stage);
     this.matcher = new PortraitMatcher(options);
-    this.initiative = new InitiativeDesk(app, stage, catalog, this.matcher, () => this.watched?.store);
+    this.initiative = new InitiativeDesk(stage, catalog, this.matcher, options, () => this.watched?.store);
     this.narrative = new NarrativeFight(stage, {
       panelOpen: () => options.panelOpen(),
       arranges: () => options.arranges(),
@@ -72,13 +68,13 @@ export class AtlasMapLink {
       // Portraits added or tied to a note find their tokens at once; the turn portrait follows its switch.
       stage.subscribe(() => {
         // Only what ties portraits to tokens, or the switches of the turn portrait and the light: the stage's own live updates change neither.
-        const key = this.stageKey();
+        const key = tieKey(stage.get());
         if (key === this.lastStageKey) return;
         this.lastStageKey = key;
         this.read(false);
       }),
       catalog.onChange(() => this.read(false)),
-      this.atlasPlugin()?.presentedScene?.onChange(() => this.sync()) ?? ((): void => undefined),
+      onSceneShown(app, () => this.sync()),
     ];
   }
 
@@ -90,7 +86,7 @@ export class AtlasMapLink {
 
   /** Watches the map players are shown (or the map last used), again after views opened or closed. */
   sync(): void {
-    const store = this.mapStore();
+    const store = shownMapStore(this.app);
     if (store === this.watched?.store) return;
     this.watched?.stop();
     this.watched = store ? { store, stop: store.subscribe((state) => this.onMap(state)) } : null;
@@ -105,11 +101,6 @@ export class AtlasMapLink {
     if (seen.length === this.seen.length && seen.every((part, i) => part === this.seen[i])) return;
     this.seen = seen;
     this.read(true);
-  }
-
-  private stageKey(): string {
-    const state = this.stage.get();
-    return JSON.stringify([state.effects.turnPortrait, state.effects.light, state.portraits.map((p) => [p.id, p.path, p.notePath, p.assetId, p.source, p.name, p.showHp, p.flipped, p.ownConditions])]);
   }
 
   /** The token resources of the watched map: which one is health. */
@@ -160,7 +151,7 @@ export class AtlasMapLink {
     const store = this.watched?.store;
     if (token && writeHp(store?.getState(), token.id, delta, this.resources())) return true;
     if (this.atlasHealth(token, portrait)) return !token && !!portrait && writePartyHp(store, this.matcher.characterIds(portrait), delta, this.resources());
-    const changed = this.health.change(fighter.healthKey, delta);
+    const changed = this.health.change(fighter.healthKey, delta, this.startOf(token, portrait));
     this.read(false);
     return changed;
   }
@@ -179,21 +170,6 @@ export class AtlasMapLink {
 
   setCondition(tokenId: string, conditionId: string, on: boolean): boolean {
     return writeCondition(this.watched?.store.getState(), tokenId, conditionId, on);
-  }
-
-  private atlasPlugin(): AtlasPlugin | null {
-    const plugins = (this.app as unknown as { plugins?: { plugins?: Record<string, unknown> } }).plugins?.plugins;
-    return (plugins?.['atlas-vtt'] as AtlasPlugin | undefined) ?? null;
-  }
-
-  private mapStore(): AtlasMapStore | null {
-    const leaves = this.app.workspace.getLeavesOfType(ATLAS_VIEW_TYPE);
-    const storeOf = (leaf: WorkspaceLeaf | undefined): AtlasMapStore | null =>
-      (leaf?.view as unknown as { atlasStore?: AtlasMapStore } | undefined)?.atlasStore ?? null;
-    const presented = this.atlasPlugin()?.presentedScene?.get()?.filePath;
-    const shown = presented ? leaves.find((leaf) => storeOf(leaf)?.getState().mapPath === presented) : undefined;
-    const recent = this.app.workspace.getMostRecentLeaf();
-    return storeOf(shown) ?? (recent?.view.getViewType() === ATLAS_VIEW_TYPE ? storeOf(recent) : null) ?? storeOf(leaves[0]);
   }
 
   private read(mapChanged: boolean): void {
@@ -219,8 +195,38 @@ export class AtlasMapLink {
     return portrait ? partyVitals(this.watched?.store.getState().partyValues, this.matcher.characterIds(portrait), resources) : null;
   }
 
-  private healthOf(fighter: Fighter): Vitals | null {
-    return this.atlasHealth(fighter.token, fighter.portrait) ?? this.health.get(fighter.healthKey);
+  private healthOf({ token, portrait, healthKey }: Pick<Fighter, 'token' | 'portrait' | 'healthKey'>): Vitals | null {
+    return this.atlasHealth(token, portrait) ?? this.health.get(healthKey) ?? this.startOf(token, portrait);
+  }
+
+  /** The health its statblock gives it, until a blow is told. */
+  private startOf(token: AtlasToken | undefined, portrait: Portrait | undefined): Vitals | null {
+    const path = token?.statblockPath ?? (portrait && this.options.statblockOf(portrait));
+    return path ? startingHealth(this.options.statblock(path), this.resources()) : null;
+  }
+
+  /** The statblock a portrait fights with: its token's on the map first, as Atlas shows it. */
+  statblockOf(portrait: Portrait): string | null {
+    return this.tokenOf(portrait)?.statblockPath ?? this.options.statblockOf(portrait);
+  }
+
+  private tokenOf({ tokenId }: Portrait): AtlasToken | undefined {
+    return tokenId ? this.watched?.store.getState().objects?.tokens?.[tokenId] : undefined;
+  }
+
+  /** The health the statblock at `path` gives on this map, and what it adds to an initiative roll. */
+  statblockSays(path: string): { health: Vitals | null; modifier: number | null } {
+    return { health: startingHealth(this.options.statblock(path), this.resources()), modifier: this.initiative.modifierIn(path) };
+  }
+
+  /** The GM linked the portrait to a statblock, or took it off: its token on the map follows, and its health starts anew. */
+  statblockChanged(portrait: Portrait, path: string | null): void {
+    for (const { healthKey } of this.fighters.filter((f) => f.portrait?.id === portrait.id)) this.health.forget(healthKey);
+    this.health.forget(this.matcher.healthKey(portrait));
+    const token = this.tokenOf(portrait);
+    // A link the token got in Atlas since is Atlas's to take off.
+    if (token && (path || token.statblockPath === portrait.statblockPath)) writeStatblock(this.watched?.store.getState(), token.id, path, path ? startingResources(this.options.statblock(path), this.resources()) : {});
+    this.read(false);
   }
 
   private readOnce(mapChanged: boolean): void {
@@ -244,7 +250,7 @@ export class AtlasMapLink {
       const fighter = own.find((f) => f.turn) ?? own[0];
       const token = fighter?.token ?? this.matcher.tokenOf(portrait, tokens);
       if (token) shownTokens.add(token.id);
-      const health = this.atlasHealth(token, portrait) ?? this.health.get(fighter?.healthKey ?? this.matcher.healthKey(portrait));
+      const health = this.healthOf({ token, portrait, healthKey: fighter?.healthKey ?? this.matcher.healthKey(portrait) });
       live.set(portrait.id, {
         tokenId: token?.id ?? null,
         hp: told ? health : null,

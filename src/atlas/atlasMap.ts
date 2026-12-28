@@ -67,6 +67,7 @@ export interface AtlasEntry {
   readonly partyMemberId?: string;
   readonly name?: string;
   readonly imagePath?: string;
+  readonly statblockPath?: string;
   /** What it rolled, its modifier added. */
   readonly initiative?: number;
   /** Neither rolled nor typed yet. */
@@ -104,12 +105,11 @@ export interface NewEntry extends Omit<AtlasEntry, 'id' | 'isActive'> {
   readonly initiativeModifier: number;
   readonly imagePath: string;
   readonly isNPC: boolean;
-  readonly statblockPath?: string;
 }
 
 /** The store actions of an Atlas map view the stage calls: the same the token's own controls call. */
 export interface AtlasMapActions {
-  updateTokens?(entries: Array<{ id: string; changes: { resources: Record<string, unknown> } }>): void;
+  updateTokens?(entries: Array<{ id: string; changes: { resources?: Record<string, unknown> | undefined; statblockPath?: string | undefined; overriddenMax?: undefined } }>): void;
   setTokensCondition?(tokenIds: string[], conditionId: string, active: boolean): void;
   setTokensConditionValue?(tokenIds: string[], conditionId: string, value: number): void;
   addToInitiative?(entry: NewEntry): string;

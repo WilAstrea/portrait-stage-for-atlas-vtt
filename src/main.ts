@@ -7,6 +7,7 @@ import { ConditionCatalog } from './atlas/conditionCatalog';
 import { HealthBook } from './atlas/HealthBook';
 import { knowFileSizes, OriginalFinder } from './atlas/originals';
 import { PlayerWindowBridge } from './atlas/PlayerWindowBridge';
+import { Statblocks } from './atlas/Statblocks';
 import { t } from './i18n';
 import { imageUrl, isImageFile } from './images';
 import { registerCommands, type CommandHost } from './commands';
@@ -15,6 +16,7 @@ import { mapLinkOptions } from './mapLinkOptions';
 import { refreshPictures, upgradeCopies } from './notes/artUpkeep';
 import { CharacterLinks } from './notes/CharacterLinks';
 import { CharacterNotes } from './notes/characterNotes';
+import { StatblockLinks } from './notes/StatblockLinks';
 import { StageSettingTab, type SettingsHost } from './settings';
 import type { ConditionDefinition } from './stage/conditions';
 import { StageSounds } from './sounds';
@@ -37,6 +39,7 @@ export default class PortraitStagePlugin extends Plugin implements SettingsHost,
   data!: PluginData;
   store!: StageStore;
   scenes!: SceneLibrary;
+  statblocks!: StatblockLinks;
   private bridge!: PlayerWindowBridge;
   private eyes!: AssetManagerEyes;
   private resolver!: AtlasAssetResolver;
@@ -78,15 +81,19 @@ export default class PortraitStagePlugin extends Plugin implements SettingsHost,
     this.register(() => this.sounds.destroy());
     this.catalog = new ConditionCatalog(this.app);
     this.health = new HealthBook(this.data.health, () => this.requestSave());
+    const statblocks = new Statblocks(this.app);
     this.mapLink = new AtlasMapLink(this.app, this.store, this.catalog, this.health, mapLinkOptions({
       data: this.data,
       characters: this.characters,
       notes,
       resolver: this.resolver,
       originals: this.originals,
+      statblocks,
       panelOpen: () => panelInSight(this.app),
       save: () => this.requestSave(),
     }));
+    this.statblocks = new StatblockLinks(this.app, this.store, statblocks, this.mapLink);
+    this.register(statblocks.onRead(() => this.mapLink.refresh()));
     this.register(this.resolver.onRead(() => this.mapLink.refresh()));
     for (const part of [this.mapLink, this.bridge, this.eyes]) this.register(() => part.destroy());
     this.toolbar = new AtlasToolbar(this.app, this);
@@ -109,6 +116,7 @@ export default class PortraitStagePlugin extends Plugin implements SettingsHost,
           scenes: this.scenes,
           originals: this.originals,
           catalog: this.catalog,
+          statblocks,
           noteMoved: (from, to) => this.health.rename(from, to),
           originalsChosen: () => this.data.originals,
           artMayChange: () => {

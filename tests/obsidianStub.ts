@@ -6,3 +6,6 @@ export class TFile {
 }
 export const normalizePath = (p: string): string => p;
 export function getLanguage(): string { return 'en'; }
+/** Enough YAML for a statblock block: one `key: value` a line. */
+export const parseYaml = (text: string): unknown =>
+  Object.fromEntries(text.trim().split('\n').map((line) => /^(\w+):\s*(.*)$/.exec(line)?.slice(1) ?? []).map(([key, value]) => [key, value !== '' && !Number.isNaN(Number(value)) ? Number(value) : value]));

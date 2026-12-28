@@ -90,7 +90,7 @@ describe('moving', () => {
 describe('reading stored stages', () => {
   it('drops broken entries and duplicate places', () => {
     const read = ops.readStage({ portraits: [{ id: 'a', path: 'a.png', slot: 1 }, { id: 'b', path: 'b.png', slot: 1 }, { id: 'c', slot: 2 }, null], visible: false });
-    expect(read).toEqual({ portraits: [{ id: 'a', path: 'a.png', name: 'a.png', slot: 1, flipped: false, scale: 100, spotlight: false, benched: false, offsetPct: 0, raisePct: 0, lit: true, assetId: null, source: null, notePath: null, showHp: true, ownConditions: {}, tokenId: null, hp: null, health: null, turn: false, conditions: [], light: null }], places: 6, visible: false, effects: { cinema: false, blur: false, weather: 'scene', light: false, turnPortrait: true }, showcase: null });
+    expect(read).toEqual({ portraits: [{ id: 'a', path: 'a.png', name: 'a.png', slot: 1, flipped: false, scale: 100, spotlight: false, benched: false, offsetPct: 0, raisePct: 0, lit: true, assetId: null, source: null, notePath: null, statblockPath: null, showHp: true, ownConditions: {}, tokenId: null, hp: null, health: null, turn: false, conditions: [], light: null }], places: 6, visible: false, effects: { cinema: false, blur: false, weather: 'scene', light: false, turnPortrait: true }, showcase: null });
     expect(ops.readStage('nope')).toBeNull();
   });
 });
@@ -147,7 +147,7 @@ describe('scenes', () => {
   it('keeps the showing of who stays, so they walk instead of entering again', () => {
     const state = stageOf(3);
     const keep = state.portraits[0]!;
-    const scene = [{ ...ops.sceneOf(state)[0]!, slot: 4, benched: true }, { path: 'new.png', name: 'New', slot: 0, flipped: true, scale: 80, spotlight: false, benched: false, offsetPct: 0, raisePct: 0, lit: true, assetId: null, source: null, notePath: null, showHp: true }];
+    const scene = [{ ...ops.sceneOf(state)[0]!, slot: 4, benched: true }, { path: 'new.png', name: 'New', slot: 0, flipped: true, scale: 80, spotlight: false, benched: false, offsetPct: 0, raisePct: 0, lit: true, assetId: null, source: null, notePath: null, statblockPath: null, showHp: true }];
     const applied = ops.applyScene(state, scene, makeId);
     expect(applied.portraits).toHaveLength(2);
     expect(applied.portraits.find((p) => p.path === keep.path)).toMatchObject({ id: keep.id, slot: 4, benched: true });
@@ -156,7 +156,7 @@ describe('scenes', () => {
 
   it('reads stored scenes and drops broken ones', () => {
     const scenes = ops.readScenes([{ id: 's', name: 'Taberna', portraits: [{ path: 'a.png', name: 'A', slot: 2, benched: true }] }, { name: 'sin id' }, 4]);
-    expect(scenes).toEqual([{ id: 's', name: 'Taberna', portraits: [{ path: 'a.png', name: 'A', slot: 2, flipped: false, scale: 100, spotlight: false, benched: true, offsetPct: 0, raisePct: 0, lit: true, assetId: null, source: null, notePath: null, showHp: true }] }]);
+    expect(scenes).toEqual([{ id: 's', name: 'Taberna', portraits: [{ path: 'a.png', name: 'A', slot: 2, flipped: false, scale: 100, spotlight: false, benched: true, offsetPct: 0, raisePct: 0, lit: true, assetId: null, source: null, notePath: null, statblockPath: null, showHp: true }] }]);
   });
 });
 

@@ -50,10 +50,11 @@ export class SceneLibrary {
 
   /** An image was renamed or moved: the scenes that show it follow. */
   renamePath(oldPath: string, newPath: string): void {
-    // A picture or a character's note was renamed: the scenes follow either.
-    if (!this.scenes.some((scene) => scene.portraits.some((p) => p.path === oldPath || p.notePath === oldPath))) return;
+    // A picture, a character's note or a statblock was renamed: the scenes follow each.
+    if (!this.scenes.some((scene) => scene.portraits.some((p) => p.path === oldPath || p.notePath === oldPath || p.statblockPath === oldPath))) return;
+    const moved = (path: string | null): string | null => (path === oldPath ? newPath : path);
     const renamed = (p: SavedScene['portraits'][number]): SavedScene['portraits'][number] =>
-      p.path === oldPath ? { ...p, path: newPath } : p.notePath === oldPath ? { ...p, notePath: newPath } : p;
+      ({ ...p, path: p.path === oldPath ? newPath : p.path, notePath: moved(p.notePath), statblockPath: moved(p.statblockPath) });
     this.change(this.scenes.map((scene) => ({ ...scene, portraits: scene.portraits.map(renamed) })));
   }
 

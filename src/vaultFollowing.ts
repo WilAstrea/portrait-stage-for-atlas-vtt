@@ -2,6 +2,7 @@ import { debounce, TFile, type Plugin, type TAbstractFile } from 'obsidian';
 import { isImageFile } from './images';
 import type { ConditionCatalog } from './atlas/conditionCatalog';
 import type { OriginalFinder } from './atlas/originals';
+import type { Statblocks } from './atlas/Statblocks';
 import type { SceneLibrary } from './stage/SceneLibrary';
 import type { StageStore } from './stage/StageStore';
 
@@ -10,6 +11,7 @@ export interface VaultParts {
   readonly scenes: SceneLibrary;
   readonly originals: OriginalFinder;
   readonly catalog: ConditionCatalog;
+  readonly statblocks: Statblocks;
   /** A note was renamed or moved. */
   noteMoved(oldPath: string, newPath: string): void;
   /** The originals the GM chose, by Atlas token copy. */
@@ -36,7 +38,10 @@ export function followVault(plugin: Plugin, parts: VaultParts): void {
   plugin.registerEvent(app.vault.on('create', onFile));
   plugin.registerEvent(app.vault.on('delete', onFile));
   plugin.registerEvent(app.vault.on('rename', onFile));
-  plugin.registerEvent(app.metadataCache.on('changed', () => artMayChange()));
+  plugin.registerEvent(app.metadataCache.on('changed', (file) => {
+    parts.statblocks.forget(file.path);
+    artMayChange();
+  }));
   plugin.registerEvent(
     app.vault.on('modify', (file) => {
       if (file.path.startsWith('atlas-vtt/') && (file.name === 'collection.json' || file.name === 'campaign.json')) parts.catalog.invalidate();
@@ -45,7 +50,11 @@ export function followVault(plugin: Plugin, parts: VaultParts): void {
   plugin.registerEvent(
     app.vault.on('rename', (file, oldPath) => {
       if (!(file instanceof TFile)) return;
-      for (const p of store.get().portraits) if (p.notePath === oldPath) store.setNote(p.id, file.path);
+      for (const p of store.get().portraits) {
+        if (p.notePath === oldPath) store.setNote(p.id, file.path);
+        if (p.statblockPath === oldPath) store.setStatblock(p.id, file.path);
+      }
+      parts.statblocks.forget(oldPath);
       parts.noteMoved(oldPath, file.path);
       store.renamePath(oldPath, file.path);
       scenes.renamePath(oldPath, file.path);

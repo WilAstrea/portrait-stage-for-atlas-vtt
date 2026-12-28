@@ -1,4 +1,4 @@
-import type { Portrait } from '../stage/types';
+import type { Portrait, StageState } from '../stage/types';
 import { fightOn, holdsTurn, onPlayersSide, tokenName, type AtlasEntry, type AtlasMapState, type AtlasToken } from './atlasMap';
 import { fightHealthKey } from './HealthBook';
 import { matchTier, nameKey, nameWords } from './originals';
@@ -161,3 +161,7 @@ function closestName(name: string, portraits: readonly Portrait[]): Portrait | u
 
 /** The token a combatant stands for, or what a token of it would say, for finding its art. */
 export const asToken = (fighter: Fighter): AtlasToken => fighter.token ?? { id: fighter.key, name: fighter.name, imagePath: fighter.entry.imagePath };
+
+/** What of the stage a reading of the map depends on: what ties portraits to tokens, and the switches it follows. */
+export const tieKey = (state: StageState): string =>
+  JSON.stringify([state.effects.turnPortrait, state.effects.light, state.portraits.map((p) => [p.id, p.path, p.notePath, p.statblockPath, p.assetId, p.source, p.name, p.showHp, p.flipped, p.ownConditions])]);

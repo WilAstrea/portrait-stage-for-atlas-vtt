@@ -58,6 +58,11 @@ export class StageStore {
     this.set(ops.setNote(this.state, id, notePath));
   }
 
+  /** Links a portrait to its statblock (null takes it off). */
+  setStatblock(id: string, statblockPath: string | null): void {
+    this.set(ops.setStatblock(this.state, id, statblockPath));
+  }
+
   /** The turn portrait of the running fight, or none. */
   setShowcase(showcase: Showcase | null): void {
     this.set(ops.setShowcase(this.state, showcase), false);

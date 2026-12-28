@@ -38,6 +38,7 @@ export function readStage(value: unknown): StageState | null {
       assetId: typeof p.assetId === 'string' ? p.assetId : null,
       source: typeof p.source === 'string' ? p.source : null,
       notePath: typeof p.notePath === 'string' ? p.notePath : null,
+      statblockPath: typeof p.statblockPath === 'string' ? p.statblockPath : null,
       showHp: p.showHp !== false,
       ownConditions: readLevels(p.ownConditions),
       ...NO_LIVE,
@@ -70,7 +71,7 @@ export function applyScene(state: StageState, scene: readonly ScenePortrait[], m
   const current = new Map(state.portraits.map((p) => [p.path, p]));
   const portraits = scene.map((p) => {
     const kept = current.get(p.path);
-    return { ...p, id: kept?.id ?? makeId(), tokenId: kept?.tokenId ?? null, hp: kept?.hp ?? null, health: kept?.health ?? null, turn: kept?.turn ?? false, conditions: kept?.conditions ?? [], light: kept?.light ?? null, ownConditions: kept?.ownConditions ?? {} };
+    return { ...p, statblockPath: p.statblockPath ?? kept?.statblockPath ?? null, id: kept?.id ?? makeId(), tokenId: kept?.tokenId ?? null, hp: kept?.hp ?? null, health: kept?.health ?? null, turn: kept?.turn ?? false, conditions: kept?.conditions ?? [], light: kept?.light ?? null, ownConditions: kept?.ownConditions ?? {} };
   });
   return { ...state, portraits, places: readPlaces(places, portraits), visible: true };
 }

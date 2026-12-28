@@ -31,6 +31,8 @@ export interface Portrait {
   readonly source: string | null;
   /** The character's note: the hub that ties portrait, token, statblock and turn together. */
   readonly notePath: string | null;
+  /** The statblock the GM linked to it: its health and initiative, with or without a token on the map. */
+  readonly statblockPath: string | null;
   /** Whether its health bar may show while its token is in a fight. */
   readonly showHp: boolean;
   /** Conditions given to the portrait itself while it had no token on the map: their level by id (1 for one without levels). */
