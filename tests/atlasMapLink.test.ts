@@ -60,6 +60,8 @@ const catalog = {
   forMap: () => DEFINITIONS,
   resourcesForMap: () => RESOURCES,
   unitDistanceForMap: () => undefined,
+  initiativeForMap: () => ({ mode: 'turn-order', roll: '1d20', firstSide: 'players' }),
+  partyForMap: () => [],
   onChange: () => () => undefined,
 } as unknown as ConditionCatalog;
 
@@ -425,7 +427,11 @@ describe('the light and weather of the map', () => {
     expect(byName('Kaelen').light).toBeNull();
     atlas.set({ lighting: { enabled: true, ambient: 0 }, weather: { kind: 'snow', direction: 135, speed: 0.3, density: 0.5 } } as never);
     expect(store.getSceneWeather()?.kind).toBe('snow');
+    // Not worked out until the stage shows it.
+    expect(byName('Kaelen').light).toBeNull();
+    store.setEffect('light', true);
     const dark = byName('Kaelen').light;
+    expect(dark).not.toBeNull();
     atlas.set({ lighting: { enabled: true, ambient: 0.8 } } as never);
     expect(byName('Kaelen').light).not.toBe(dark);
     atlas.set({ weather: null } as never);

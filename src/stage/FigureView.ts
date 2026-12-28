@@ -179,7 +179,6 @@ export class FigureView {
     fade.oncancel = clear;
   }
 
-
   /** Atlas's badges over the figure, and the effect of its conditions on it. */
   setConditions(conditions: readonly LiveCondition[]): void {
     const key = conditions.map((c) => `${c.id}:${c.value ?? ''}:${c.color}:${c.icon ?? ''}`).join('|');

@@ -1,14 +1,14 @@
 import type { App } from 'obsidian';
-import type { Combatant } from '../atlas/atlasMap';
 import { t } from '../i18n';
 import { imageFromDrop } from '../images';
 import type { SceneLibrary } from '../stage/SceneLibrary';
 import type { StageStore } from '../stage/StageStore';
 import { canShrink } from '../stage/places';
+import { sameButLight } from '../stage/stageState';
 import { MAX_PLACES, type Portrait, type SavedScene, type StageLook, type StageState } from '../stage/types';
 import { Hold } from './holdButton';
 import { clearTips, iconButton } from './panelParts';
-import { drawCombat } from './combatSection';
+import { drawCombat, type FightHost } from './combatSection';
 import { drawScenes } from './scenesSection';
 import { drawSlot } from './slotCard';
 import type { SlotMenuHost } from './slotMenus';
@@ -38,11 +38,8 @@ export interface PanelHost extends SlotMenuHost {
   toggleAssetManager(): boolean;
   /** Lets the GM pick the full-quality original of an Atlas token copy. */
   chooseOriginal(portrait: Portrait): void;
-  /** The running fight on the map players are shown, in turn order. */
-  combatants(): Combatant[];
-  changeHp(key: string, delta: number): boolean;
-  /** The health of a combatant Atlas keeps none for. */
-  setHealth(key: string, current: number, max: number): boolean;
+  /** The fight on the map players are shown. */
+  readonly fight: FightHost;
   /** Whether the stage follows the map's fight, or will once it starts. */
   narrativeOn(): boolean;
   setNarrative(on: boolean): void;
@@ -59,6 +56,8 @@ export class StagePanel {
   private el: HTMLElement | null = null;
   private stops: Array<() => void> = [];
   private queued = false;
+  /** The stage as last told. */
+  private drawn: StageState | null = null;
   /** A drag in the small stage goes on: it is drawn anew once it ends. */
   private dragging = false;
   private readonly shake: Hold;
@@ -84,7 +83,12 @@ export class StagePanel {
     this.el = el;
     el.addClass('aps-panel');
     this.stops.push(
-      this.host.store.subscribe(() => this.schedule()),
+      this.host.store.subscribe((state) => {
+        // The light a token walks through changes many times a second, and the panel does not show it.
+        const before = this.drawn;
+        this.drawn = state;
+        if (!before || !sameButLight(before, state)) this.schedule();
+      }),
       this.host.scenes.subscribe(() => this.schedule()),
       this.host.onPlayerWindowChange(() => this.schedule()),
       this.host.onLookChange(() => this.schedule()),
@@ -164,7 +168,9 @@ export class StagePanel {
     status.toggleClass('is-live', showing && state.visible);
     status.setText(!showing ? t('view.playerWindow.closed') : state.visible ? t('view.playerWindow.open') : t('view.playerWindow.hidden'));
     // A running fight is what the GM works with: it goes before the cards.
-    const fighting = host.combatants().length > 0;
+    const { initiative } = host.fight;
+    // At hand while there is one, or numbers to type for it.
+    const fighting = initiative.running() || initiative.waiting().some((entry) => entry.initiative === null);
     if (fighting) this.drawFight(el, state);
     this.drawPlaces(el, state);
     const grid = el.createDiv({ cls: 'aps-slots' });
@@ -209,14 +215,12 @@ export class StagePanel {
   private drawFight(el: HTMLElement, state: StageState): void {
     const host = this.host;
     drawCombat(el, {
-      combatants: () => host.combatants(),
-      changeHp: (key, delta) => host.changeHp(key, delta),
-      setHealth: (key, current, max) => host.setHealth(key, current, max),
+      fight: host.fight,
       turnPortrait: state.effects.turnPortrait,
       setTurnPortrait: (on) => {
         host.store.setEffect('turnPortrait', on);
         // Asked for in a fight the stage does not follow yet: it follows it from now on.
-        if (on && !host.narrativeOn() && host.combatants().length > 0) host.setNarrative(true);
+        if (on && !host.narrativeOn() && host.fight.initiative.running()) host.setNarrative(true);
       },
       narrativeOn: () => host.narrativeOn(),
       setNarrative: (on) => host.setNarrative(on),

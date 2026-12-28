@@ -60,12 +60,12 @@ export class StageStore {
 
   /** The turn portrait of the running fight, or none. */
   setShowcase(showcase: Showcase | null): void {
-    this.set(ops.setShowcase(this.state, showcase));
+    this.set(ops.setShowcase(this.state, showcase), false);
   }
 
   /** What the map tells now (health, the turn), by portrait id. */
   setLive(live: ReadonlyMap<string, LiveState>): void {
-    this.set(ops.setLive(this.state, live));
+    this.set(ops.setLive(this.state, live), false);
   }
 
   /** The turn of the fight passed to these portraits: they take the spotlight. */
@@ -247,10 +247,11 @@ export class StageStore {
     this.persist();
   }
 
-  private set(next: StageState): void {
+  /** `saved` is false for what the map alone tells: it is never written, and a fight would write all the time. */
+  private set(next: StageState, saved = true): void {
     if (next === this.state) return;
     this.state = next;
-    this.persist();
+    if (saved) this.persist();
     for (const listener of this.listeners) listener(next);
   }
 }

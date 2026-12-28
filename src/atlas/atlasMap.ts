@@ -1,4 +1,5 @@
 import type { Vitals } from '../stage/types';
+import type { InitiativeRules } from './initiativeRules';
 
 export { vitalsOf, type ResourceDefinition } from './health';
 
@@ -66,6 +67,10 @@ export interface AtlasEntry {
   readonly partyMemberId?: string;
   readonly name?: string;
   readonly imagePath?: string;
+  /** What it rolled, its modifier added. */
+  readonly initiative?: number;
+  /** Neither rolled nor typed yet. */
+  readonly awaitingInitiative?: boolean;
   /** The GM keeps it from the players' list. */
   readonly hiddenFromPlayers?: boolean;
   readonly isActive?: boolean;
@@ -92,11 +97,32 @@ export interface AtlasMapState {
   readonly partyValues?: Readonly<Record<string, unknown>>;
 }
 
+/** A combatant for Atlas's tracker (`NewInitiativeEntry` in Atlas). */
+export interface NewEntry extends Omit<AtlasEntry, 'id' | 'isActive'> {
+  readonly name: string;
+  readonly initiative: number;
+  readonly initiativeModifier: number;
+  readonly imagePath: string;
+  readonly isNPC: boolean;
+  readonly statblockPath?: string;
+}
+
 /** The store actions of an Atlas map view the stage calls: the same the token's own controls call. */
 export interface AtlasMapActions {
   updateTokens?(entries: Array<{ id: string; changes: { resources: Record<string, unknown> } }>): void;
   setTokensCondition?(tokenIds: string[], conditionId: string, active: boolean): void;
   setTokensConditionValue?(tokenIds: string[], conditionId: string, value: number): void;
+  addToInitiative?(entry: NewEntry): string;
+  updateInitiativeEntry?(id: string, changes: { initiative?: number; awaitingInitiative?: true }): void;
+  removeFromInitiative?(id: string): void;
+  resetInitiative?(): void;
+  /** Everyone but the players at the table rolls `roll`, with their statblocks' modifiers by entry id. */
+  rollAllInitiative?(roll: string, modifiers: ReadonlyMap<string, number>): void;
+  rollEntryInitiative?(id: string, roll: string, modifier: number | null): void;
+  startCombat?(rules: InitiativeRules): void;
+  endCombat?(): void;
+  nextTurn?(): void;
+  previousTurn?(): void;
 }
 
 export interface AtlasMapStore {

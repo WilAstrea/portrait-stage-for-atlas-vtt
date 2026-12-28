@@ -1,6 +1,7 @@
 import type { App } from 'obsidian';
 import type { ConditionDefinition } from '../stage/conditions';
 import type { ResourceDefinition } from './atlasMap';
+import { readParty, readRules, type InitiativeRules, type PartyMember } from './initiativeRules';
 
 const COLLECTIONS = 'atlas-vtt/collections/';
 const CAMPAIGNS = 'atlas-vtt/campaigns/';
@@ -18,6 +19,9 @@ interface Source {
   readonly resources: readonly ResourceDefinition[];
   /** How far a cell of the map spans, in the game's units. */
   readonly unitDistance?: number;
+  readonly initiative: InitiativeRules;
+  /** The players at the table; a collection's alone. */
+  readonly party: readonly PartyMember[];
 }
 
 function isDefinition(value: unknown): value is ConditionDefinition {
@@ -87,6 +91,16 @@ export class ConditionCatalog {
     return this.sourceOf(mapPath)?.unitDistance;
   }
 
+  /** How the fights of the map at `mapPath` go. */
+  initiativeForMap(mapPath: string | null | undefined): InitiativeRules {
+    return this.sourceOf(mapPath)?.initiative ?? readRules({});
+  }
+
+  /** The players at the table of the collection the map lies in, whatever campaign is played. */
+  partyForMap(mapPath: string | null | undefined): readonly PartyMember[] {
+    return this.collectionOf(mapPath)?.party ?? [];
+  }
+
   /** The rules a map plays by: its table's campaign, else its scene's collection. */
   private sourceOf(mapPath: string | null | undefined): Source | undefined {
     if (!this.sources) void this.load();
@@ -94,8 +108,12 @@ export class ConditionCatalog {
     const played = this.app.loadLocalStorage(TABLE_CAMPAIGN_KEY) as unknown;
     const campaign = typeof played === 'string' ? sources.find((s) => s.campaignId === played) : undefined;
     if (campaign) return campaign;
+    return this.collectionOf(mapPath);
+  }
+
+  private collectionOf(mapPath: string | null | undefined): Source | undefined {
     const folder = mapPath?.startsWith(COLLECTIONS) ? mapPath.slice(COLLECTIONS.length).split('/')[0] : undefined;
-    return sources.find((s) => s.campaignId === null && folder !== undefined && s.path === `${COLLECTIONS}${folder}/collection.json`);
+    return this.sources?.find((s) => s.campaignId === null && folder !== undefined && s.path === `${COLLECTIONS}${folder}/collection.json`);
   }
 
   private load(): Promise<void> {
@@ -116,8 +134,17 @@ export class ConditionCatalog {
         const settings = findSettings(json);
         if (!settings) continue;
         const id = file.name === 'campaign.json' ? (json as { id?: unknown }).id : null;
+        const { unitDistance } = (settings.gridDefaults ?? {}) as { unitDistance?: unknown };
         const resources = Array.isArray(settings.resources) ? (settings.resources as ResourceDefinition[]) : [];
-        sources.push({ path: file.path, campaignId: typeof id === 'string' ? id : null, conditions: settings.conditions as ConditionDefinition[], resources, ...(typeof settings.unitDistance === 'number' && settings.unitDistance > 0 && { unitDistance: settings.unitDistance }) });
+        sources.push({
+          path: file.path,
+          campaignId: typeof id === 'string' ? id : null,
+          conditions: settings.conditions as ConditionDefinition[],
+          resources,
+          initiative: readRules(settings),
+          party: readParty(settings.party),
+          ...(typeof unitDistance === 'number' && unitDistance > 0 && { unitDistance }),
+        });
       } catch {
         // A file being written, or another version's: skipped until it reads.
       }
