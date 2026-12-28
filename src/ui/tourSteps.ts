@@ -2,7 +2,7 @@ import { t, type Key } from '../i18n';
 import type { CoachStep } from './CoachTour';
 
 /** The version of the tour: whoever saw an older one is shown this one once. */
-export const TOUR_VERSION = '0.10.0';
+export const TOUR_VERSION = '1.0.0';
 
 const PANEL = '.aps-panel';
 
@@ -25,12 +25,12 @@ export function tourSteps(openPanel: () => Promise<void>, panelOpen: () => boole
   return [
     step(1, '.aps-toolbar-item'),
     step(2, `${PANEL} .aps-toolbar`, { before: ensurePanel }),
+    step(7, `${PANEL} .aps-icon-row`, { before: ensurePanel }),
+    step(8, `${PANEL} .aps-effects`, { before: ensurePanel }),
     step(3, `${PANEL} .aps-preview-wrap, ${PANEL} .aps-empty`, { before: ensurePanel }),
     step(4, `${PANEL} .aps-slots`, { before: ensurePanel, keys: [t('tour.key.shiftClick')] }),
     step(5, `${PANEL} .aps-slot .aps-actions`, { before: ensurePanel }),
     step(6, `${PANEL} .aps-slot`, { before: ensurePanel }),
-    step(7, `${PANEL} .aps-icon-row`, { before: ensurePanel }),
-    step(8, `${PANEL} .aps-effects`, { before: ensurePanel }),
     step(9, `${PANEL} .aps-combat`, { before: ensurePanel, keys: ['Enter', t('tour.key.shiftEnter')] }),
     step(10, '.aps-help', { before: ensurePanel }),
   ];

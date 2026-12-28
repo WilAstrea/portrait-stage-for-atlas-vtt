@@ -26,6 +26,7 @@ import { StageStore } from './stage/StageStore';
 import { MAX_PLACES, type Portrait, type SavedScene, type StageLook } from './stage/types';
 import { CoachTour } from './ui/CoachTour';
 import { TOUR_VERSION, tourSteps } from './ui/tourSteps';
+import { panelInSight } from './ui/panelInSight';
 import type { PanelHost } from './ui/StagePanel';
 import { STAGE_VIEW_TYPE, StageView } from './ui/StageView';
 import { forgetThumbnails } from './ui/thumbnails';
@@ -83,7 +84,7 @@ export default class PortraitStagePlugin extends Plugin implements SettingsHost,
       notes,
       resolver: this.resolver,
       originals: this.originals,
-      panelOpen: () => this.panelOpen(),
+      panelOpen: () => panelInSight(this.app),
       save: () => this.requestSave(),
     }));
     this.register(this.resolver.onRead(() => this.mapLink.refresh()));
@@ -258,7 +259,7 @@ export default class PortraitStagePlugin extends Plugin implements SettingsHost,
   showTutorial(): void {
     if (this.tour) return;
     const doc = this.app.workspace.containerEl.ownerDocument;
-    this.tour = new CoachTour(doc, tourSteps(() => this.openPanel(), () => this.panelOpen()), t('tour.label'), () => {
+    this.tour = new CoachTour(doc, tourSteps(() => this.openPanel(), () => panelInSight(this.app)), t('tour.label'), () => {
       this.tour = null;
       if (this.data.tutorialVersion === TOUR_VERSION) return;
       this.data.tutorialVersion = TOUR_VERSION;
@@ -280,12 +281,6 @@ export default class PortraitStagePlugin extends Plugin implements SettingsHost,
     this.data.imagePrefs = this.store.imagePrefs();
     this.data.scenes = [...this.scenes.list()];
     await this.saveData(this.data);
-  }
-
-  /** Whether the GM has the panel in sight, over the map or in the sidebar. */
-  private panelOpen(): boolean {
-    const doc = this.app.workspace.containerEl.ownerDocument;
-    return Array.from(doc.querySelectorAll<HTMLElement>('.aps-panel')).some((el) => el.offsetParent !== null);
   }
 
   /** The panel in the Atlas map last used; in the sidebar when no map is open. */

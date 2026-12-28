@@ -5,7 +5,7 @@
 > [!NOTE]
 > **Every line of this plugin was written with Claude** (Anthropic's AI), directed by someone who doesn't program. It works and is tested, but if you know how to code and can do it better, please do: open an issue, send a pull request or take the idea further in a plugin of your own.
 
-Visual novel portraits for [Atlas VTT](https://community.obsidian.md/plugins/atlas-vtt). Up to six full-body portraits stand over the Atlas player view, with spotlight, transitions and saved scenes. The game system's conditions show on them with their own effects, and in a fight the turn holder steps forward with a health bar the GM can change.
+Visual novel portraits for [Atlas VTT](https://community.obsidian.md/plugins/atlas-vtt). Full-body portraits, up to twelve, stand over the Atlas player view, with spotlight, transitions and saved scenes. The game system's conditions show on them with their own effects, and in a fight the turn holder steps forward with a health bar the GM can change.
 
 Portrait Stage for Atlas VTT is a community extension. It is not made, endorsed or supported by Atlas VTT or Atlas Online.
 
@@ -36,8 +36,8 @@ Open the panel with the masks button on the Atlas map toolbar.
 When no map is open, use the ribbon icon or the command to open it in the sidebar.
 
 **Arranging the stage**
-- A miniature of the player window sits at the top. Drag a portrait sideways to place it by hand.
-- Below it are the six positions, left to right as players see them. Position 1 stands in front.
+- A miniature of the player window sits at the top. Drag a portrait to place it by hand, up and down too. Pull its corner or use the wheel to resize it. Alt + click puts it back as it was.
+- Below it are the positions, left to right as players see them: six, and up to twelve with **+**. Position 1 stands in front.
 
 **Spotlight**
 - Click a portrait to give it the spotlight. It steps forward, the others dim and film bars appear.
@@ -56,11 +56,13 @@ When no map is open, use the ribbon icon or the command to open it in the sideba
 
 **Effects:**
 - Cinema bars (over the picture, as on film: they never shrink anyone)
-- Light rain
+- Weather: the Atlas scene's own passes in front of the portraits, or choose rain, snow, sandstorm, embers, mist or cloud shadows for the stage alone
+- Map light: the map's dynamic light falls on each portrait, by where its token stands. Leave one out from its ⋯
 - Map blur
-- Shake
+- Shake (hold it to keep shaking)
 - Flashes (white, red, gold, fade to black)
-- Turn portrait
+
+The weather is the plugin's own drawing of Atlas's, not the same picture: Atlas paints map, light and weather into one image. For the same reason the light ignores walls, and a portrait with no token on the map takes only the scene's ambient light. Faces never go fully dark.
 
 | Out of scene | Map blur | Rain |
 | --- | --- | --- |
@@ -72,24 +74,25 @@ The pulse button lists the conditions of the game system of the map's collection
 
 - **Ticking a condition** writes it on the token through Atlas's own action, so Atlas's undo takes it back. A condition set in Atlas reaches the portrait too.
 - **Badges:** each condition shows as a badge over the head, with Atlas's colour and icon.
-- **Effects on the picture:** the main condition shows on the portrait:
-  - Petrified turns it grey and still.
-  - Paralyzed freezes it with frost.
-  - Poisoned tints it green, with bubbles.
+- **Effects on the picture:** every condition of 5e has its own, among them:
+  - Petrified turns it to stone, with cracks.
+  - Paralyzed holds it still under sparks.
+  - Poisoned tints it green, with veins and bubbles.
   - Charmed sends up hearts.
   - Stunned spins stars around the head.
   - Unconscious makes it lean, with a trail of Zs.
   - Invisible makes it translucent.
+  - Restrained wraps it in chains, and Frightened raises a shadow behind it.
 - **Choosing the effect:** the plugin goes by Atlas's icon first, which is shared across systems, and then by the condition's name in English or Spanish. An unknown condition glows in its own colour.
 
 A portrait with no token on the map players are shown can carry conditions too: they stay on the portrait, through restarts, until you untick them or take it off the stage. Atlas's undo does not reach those. Once its token is on the map, changes go to the token.
 
 ## Fights
 
-- **Turn spotlight:** when Atlas's initiative moves on, the turn holder's portrait takes the spotlight.
+- **Told on the stage:** start the initiative with the stage panel open and the fight plays with portraits: those already there are recognised, whoever is missing comes on, the turn holder takes the spotlight and everyone shows their health. *Tell it on the stage* switches it off, for a tactical fight that needs the player screen for the map. Fights by sides have no single turn holder in Atlas, so there the spotlight does not move.
 - **Turn portrait:** the turn holder stands large between the film bars, on the left or right, with a soft glow.
   - It uses the portrait's art, then the character note's art, then the token's original image.
-  - Switch it off in the panel's Effects row when the screen is needed for the map.
+  - Switch it on or off in the panel's fight section. Off, everyone is seen.
   - In the settings, you can limit it to the players' side.
 - **Health bar:** a health bar sits under the portrait, with the token's hit points read live from Atlas. It reads the collection's own hit point resource, so health that fills with damage (Daggerheart's marks) shows what is left, and temporary hit points show beside it. A party character whose token is not on the map shows the health its campaign keeps (Atlas 0.21).
 - **Fight section:** the panel lists the combatants in initiative order, those with no token on the map too. Type an amount and press *Damage* or *Heal*. Enter deals damage, and Shift+Enter heals. Damage spends temporary hit points first.

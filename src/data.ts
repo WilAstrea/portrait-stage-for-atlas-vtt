@@ -69,7 +69,7 @@ export function readData(raw: unknown): PluginData {
   if (typeof look.spotlightFront === 'boolean') merged.spotlightFront = look.spotlightFront;
   if (typeof look.spotlightCinema === 'boolean') merged.spotlightCinema = look.spotlightCinema;
   if (look.hpMode === 'turn' || look.hpMode === 'always' || look.hpMode === 'never') merged.hpMode = look.hpMode;
-  // Until 0.10 the bar showed on the turn alone unless chosen otherwise; now a fight on the stage shows everyone's.
+  // Before 1.0 the bar showed on the turn alone unless chosen otherwise; now a fight on the stage shows everyone's.
   if (data.fightArranges === undefined && look.hpMode === 'turn') merged.hpMode = 'always';
   if (look.showcaseSide === 'left' || look.showcaseSide === 'right') merged.showcaseSide = look.showcaseSide;
   if (isNumber(look.showcaseHeightPct)) merged.showcaseHeightPct = Math.min(100, Math.max(40, look.showcaseHeightPct));

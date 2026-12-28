@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.0.0
+
+- Fights told on the stage: start Atlas's initiative with the stage panel open and the portraits already there are recognised, whoever fights and is missing comes on, the turn moves the spotlight and everyone shows their health. *Tell it on the stage* in the panel switches it off for a tactical fight, when the player screen is the map. A character with no token gets their hit points typed in the panel once.
+- *Turn portrait* sits beside it: on, only the turn holder shows, large; off, everyone is seen.
+- Up to twelve portraits: six places as before, and − / + to add or take away more. They close up to fit.
+- Move and resize from the miniature: drag a portrait anywhere, up and down too, pull its corner or use the wheel. Alt + click puts it back.
+- The Atlas scene's weather passes in front of the portraits (rain, snow, sandstorm, embers, mist, cloud shadows), or choose another for the stage alone. It takes the place of the old rain.
+- The map's dynamic light can fall on the portraits, by where their token stands. Any portrait can be left out.
+- Every D&D 5e condition has its own effect, redrawn: stone that cracks, chains, frost, veins of poison, blinding smoke, a looming shadow for fear, and more.
+- Hold the shake button and it shakes until you let go.
+- The panel's top row is ordered by use: who comes on and whether players see it, then spotlight and effects, and what empties the stage behind ⋯.
+
 ## 0.9.0
 
 - Conditions work without a token: a portrait whose token is not on the map players are shown can be given conditions from its menu, with the same badges and effects. They stay on the portrait until unticked or until it leaves the stage; once its token is on the map, changes go to the token.
